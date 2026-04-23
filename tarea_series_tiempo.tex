@@ -1,0 +1,1028 @@
+%==============================================================
+%  TAREA: Series de Tiempo para Finanzas
+%  Universidad Panamericana — Dr. César Galindo — Verano 2026
+%  Soluciones completas: Ejercicios 1.1 – 3.3
+%  Compilar: pdflatex tarea_series_tiempo.tex  (dos veces)
+%==============================================================
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{top=2.5cm,bottom=2.5cm,left=2.8cm,right=2.8cm}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!70!black,urlcolor=blue}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable,theorems}
+\usepackage{xcolor}
+\usepackage{mathtools}
+\usepackage{bm}
+
+% ---- Colores corporativos UP --------------------------------
+\definecolor{upblue}{RGB}{0,70,127}
+\definecolor{upgold}{RGB}{180,140,0}
+\definecolor{lightgray}{RGB}{245,245,250}
+
+% ---- Entornos -----------------------------------------------
+\newtheoremstyle{ejercicio}{}{}{\normalfont}{}{\bfseries\color{upblue}}{.}{ }{}
+\theoremstyle{ejercicio}
+\newtheorem{ejercicio}{Ejercicio}[section]
+
+\tcbset{
+  solucion/.style={
+    enhanced, breakable,
+    colback=lightgray, colframe=upblue!80,
+    fonttitle=\bfseries\color{white},
+    coltitle=white, attach boxed title to top left={yshift=-2mm,xshift=4mm},
+    boxed title style={colback=upblue!80, rounded corners},
+    title={Solución},
+    left=4mm, right=4mm, top=3mm, bottom=3mm,
+    before skip=4pt, after skip=6pt
+  },
+  nota/.style={
+    colback=upgold!10, colframe=upgold!70,
+    fonttitle=\bfseries, title={Nota}, left=3mm, right=3mm
+  }
+}
+
+% ---- Macros -------------------------------------------------
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Corr}{\operatorname{Corr}}
+\newcommand{\WN}{\operatorname{WN}}
+\newcommand{\iid}{\overset{\text{iid}}{\sim}}
+\newcommand{\lag}{B}
+\newcommand{\dif}{\Delta}
+
+%==============================================================
+\begin{document}
+
+% ---- Portada -----------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\color{upblue}\rule{\linewidth}{1.5pt}}\vspace{3mm}
+{\LARGE\bfseries\color{upblue} TAREA\\[3pt]
+Series de Tiempo para Finanzas}\vspace{3mm}
+{\color{upblue}\rule{\linewidth}{1.5pt}}
+
+\vspace{0.8cm}
+{\large ARIMA$(p,d,q)$ $\cdot$ SARIMA $\cdot$ SARIMAX $\cdot$ Pronóstico}
+
+\vspace{1.5cm}
+{\large Universidad Panamericana\\
+Ciudad UP $\cdot$ Facultad de Ciencias Empresariales}
+
+\vspace{0.8cm}
+{\normalsize Dr.\ César Galindo \quad — \quad Verano 2026}
+
+\vspace{2cm}
+{\normalsize\bfseries Soluciones detalladas\\
+Ejercicios 1.1 -- 3.3}
+
+\vfill
+{\small Abril 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%==============================================================
+\section{Procesos estacionarios y fundamentos}
+%==============================================================
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 1.1 — Estacionariedad, ACF y PACF}
+\addcontentsline{toc}{subsection}{Ejercicio 1.1}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Definiciones y ejemplo.}
+
+\medskip
+\textbf{Estacionariedad débil (de covarianza).} El proceso $\{Y_t\}_{t\in\mathbb{Z}}$ es
+\emph{débilmente estacionario} si:
+\begin{enumerate}[noitemsep,label=(\roman*)]
+  \item $\E[Y_t] = \mu < \infty$ para todo $t$.
+  \item $\Cov(Y_t, Y_{t-k}) = \gamma(k)$ depende únicamente del rezago $k$, no de $t$.
+  \item $\Var(Y_t) = \gamma(0) < \infty$ para todo $t$.
+\end{enumerate}
+
+\textbf{Estacionariedad estricta.} La distribución conjunta de
+$(Y_{t_1},\ldots,Y_{t_m})$ coincide con la de $(Y_{t_1+h},\ldots,Y_{t_m+h})$
+para todo $h\in\mathbb{Z}$, todo $m\geq 1$ y toda selección de índices.
+
+\medskip
+\textbf{Ejemplo:} Sea $Y_t = \varepsilon_t\,\varepsilon_{t-1}$ donde
+$\{\varepsilon_t\}\iid(0,1)$ con distribución $t_5$ (Student con 5 grados de
+libertad).  Entonces $\E[Y_t]=0$, $\Var(Y_t)=\E[\varepsilon_t^2]\E[\varepsilon_{t-1}^2]=1$
+y $\Cov(Y_t,Y_{t-k})=0$ para $|k|\geq 2$, por lo que $Y_t$ es \emph{débilmente}
+estacionario.  Sin embargo, la distribución marginal de $Y_t$ (producto de dos
+variables $t_5$) no es $t_5$, de modo que la distribución conjunta cambia
+con el número de términos del producto: no es estrictamente estacionario.
+
+\bigskip
+\textbf{(b) Demostración de $|\rho(k)|\leq 1$ y $\rho(k)=\rho(-k)$.}
+
+\medskip
+\textit{Simetría:}
+\[
+  \gamma(-k) = \Cov(Y_t, Y_{t+k}) = \Cov(Y_{t+k}, Y_t) = \gamma(k)
+  \implies \rho(-k) = \frac{\gamma(-k)}{\gamma(0)} = \frac{\gamma(k)}{\gamma(0)} = \rho(k).
+\]
+
+\textit{Acotación:} Por la desigualdad de Cauchy-Schwarz,
+\[
+  |\Cov(Y_t, Y_{t-k})|^2 \leq \Var(Y_t)\,\Var(Y_{t-k}) = \gamma(0)^2
+  \implies |\rho(k)| = \frac{|\gamma(k)|}{\gamma(0)} \leq 1. \qquad \square
+\]
+
+\bigskip
+\textbf{(c) AR(1): varianza, covarianza y forma de $\rho(k)$.}
+
+Dado $Y_t = 0.6\,Y_{t-1} + \varepsilon_t$, $\varepsilon_t\sim\WN(0,\sigma^2)$,
+con $|\phi|=0.6<1$ (proceso estacionario):
+
+\medskip
+\textit{Varianza.} Tomando varianza en ambos lados:
+\[
+  \Var(Y_t) = 0.6^2\,\Var(Y_{t-1}) + \sigma^2
+  \;\Rightarrow\; \gamma(0)(1-0.36) = \sigma^2
+  \;\Rightarrow\;
+  \boxed{\gamma(0) = \frac{\sigma^2}{1-\phi^2} = \frac{\sigma^2}{0.64}.}
+\]
+
+\textit{Covarianza.} Multiplicando $Y_t=\phi Y_{t-1}+\varepsilon_t$ por $Y_{t-k}$
+y tomando esperanza (usando que $\varepsilon_t$ no está correlacionado con $Y_{t-k}$
+para $k\geq1$):
+\[
+  \gamma(k) = \phi\,\gamma(k-1),\quad k\geq 1.
+\]
+En particular $\gamma(1) = \phi\,\gamma(0) = 0.6\,\gamma(0)$.
+
+\textit{ACF por recurrencia.} Dividiendo entre $\gamma(0)$:
+\[
+  \rho(k) = \phi\,\rho(k-1), \quad \rho(0)=1
+  \;\Rightarrow\; \boxed{\rho(k) = \phi^k = 0.6^k, \quad k\geq 0.}
+\]
+
+\textit{Demostración formal por inducción.}
+\begin{itemize}[noitemsep]
+  \item \textbf{Base:} $\rho(0)=1=0.6^0$. \checkmark
+  \item \textbf{Paso:} Supón $\rho(k-1)=\phi^{k-1}$. Entonces
+    $\rho(k)=\phi\rho(k-1)=\phi\cdot\phi^{k-1}=\phi^k$. \checkmark
+\end{itemize}
+
+\bigskip
+\textbf{(d) Patrones de ACF y PACF para identificación.}
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Proceso} & \textbf{ACF} & \textbf{PACF} & \textbf{Usa para}\\
+\midrule
+AR(1), $\phi>0$ & Decae exponencialmente ($\rho(k)=\phi^k$) & Corte en $k=1$ & Identificar $p$\\
+MA(1), $\theta>0$ & Corte en $k=1$ ($\rho(k)=0$, $k\geq2$) & Decae exponencialmente & Identificar $q$\\
+Ruido blanco & $\rho(k)\approx 0$, $k\geq1$ & $\alpha(k)\approx 0$, $k\geq1$ & Diagnóstico residual\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip
+Los patrones son útiles porque la ACF y PACF teóricas de los modelos ARMA
+tienen firmas \emph{distintas y reconocibles}: la ACF identifica el orden MA
+(punto de corte) y la PACF identifica el orden AR.  Esta propiedad es la base
+del \emph{método de Box-Jenkins} para la identificación del modelo.
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 1.2 — Procesos AR, MA y ARMA}
+\addcontentsline{toc}{subsection}{Ejercicio 1.2}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Estacionariedad del AR(2): $Y_t = 1.2Y_{t-1} - 0.32Y_{t-2} + \varepsilon_t$.}
+
+El polinomio AR es $\Phi(z)=1-1.2z+0.32z^2$.  Raíces de $0.32z^2-1.2z+1=0$:
+\[
+  z = \frac{1.2 \pm \sqrt{1.44 - 1.28}}{0.64}
+    = \frac{1.2 \pm \sqrt{0.16}}{0.64}
+    = \frac{1.2 \pm 0.4}{0.64}.
+\]
+\[
+  z_1 = \frac{1.6}{0.64} = 2.5, \qquad z_2 = \frac{0.8}{0.64} = 1.25.
+\]
+Ambas raíces satisfacen $|z_i|>1$, es decir, están \emph{fuera} del círculo
+unitario.  Por lo tanto el proceso es \textbf{estacionario}.
+
+\bigskip
+\textbf{(b) MA(2): $Y_t = \varepsilon_t + 0.5\varepsilon_{t-1} - 0.3\varepsilon_{t-2}$.}
+
+Usando la independencia de los $\varepsilon_t$:
+\[
+  \Var(Y_t) = \sigma^2(1 + 0.5^2 + 0.3^2) = \sigma^2(1+0.25+0.09)
+  = \boxed{1.34\,\sigma^2}.
+\]
+\[
+  \Cov(Y_t,Y_{t-1}) = \sigma^2(\theta_1 + \theta_1\theta_2)
+  = \sigma^2(0.5 + (0.5)(-0.3)) = \sigma^2(0.5-0.15) = \boxed{0.35\,\sigma^2}.
+\]
+\[
+  \Cov(Y_t,Y_{t-2}) = \sigma^2\,\theta_2 = \boxed{-0.3\,\sigma^2}.
+\]
+\[
+  \Cov(Y_t,Y_{t-k}) = 0 \quad \text{para } k\geq 3,
+\]
+pues un MA($q$) tiene autocovarianza nula para rezagos mayores que $q$.
+
+\bigskip
+\textbf{(c) Condición de invertibilidad del MA($q$).}
+
+El MA($q$) $Y_t=\Theta(B)\varepsilon_t$ es \emph{invertible} si y sólo si las
+raíces del polinomio $\Theta(z)=1+\theta_1 z+\cdots+\theta_q z^q$ están
+\textbf{fuera del círculo unitario}: $|z_j|>1$ para todo $j$.
+
+\textit{Importancia para el pronóstico:} La invertibilidad garantiza que
+existe la representación $\mathrm{AR}(\infty)$:
+$\varepsilon_t = \Pi(B)Y_t = \sum_{j=0}^{\infty}\pi_j Y_{t-j}$, con
+$\sum|\pi_j|<\infty$.  Esto permite expresar $\hat{Y}_{T+1|T}$ como una
+combinación lineal finita de los valores observados $Y_T, Y_{T-1},\ldots$,
+haciendo el pronóstico operativamente factible.  Sin invertibilidad, el
+pronóstico óptimo requeriría información de toda la historia infinita.
+
+\bigskip
+\textbf{(d) Representación MA($\infty$) del AR(1).}
+
+Dado $Y_t = \phi Y_{t-1} + \varepsilon_t$ con $|\phi|<1$, sustituyendo recursivamente:
+\[
+  Y_t = \phi(\phi Y_{t-2}+\varepsilon_{t-1})+\varepsilon_t
+       = \phi^2 Y_{t-2} + \phi\varepsilon_{t-1}+\varepsilon_t
+       = \cdots
+       = \phi^n Y_{t-n} + \sum_{j=0}^{n-1}\phi^j\varepsilon_{t-j}.
+\]
+Como $|\phi|<1$, $\phi^n Y_{t-n}\to 0$ en media cuadrática cuando $n\to\infty$
+(dado que $\E[|\phi^n Y_{t-n}|^2]=\phi^{2n}\gamma(0)\to 0$).  Por lo tanto:
+\[
+  \boxed{Y_t = \sum_{j=0}^{\infty}\phi^j\varepsilon_{t-j}.}\qquad\square
+\]
+La suma converge en media cuadrática porque $\sum_{j=0}^{\infty}\phi^{2j}=\frac{1}{1-\phi^2}<\infty$.
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 1.3 — Raíces unitarias y prueba de Dickey-Fuller}
+\addcontentsline{toc}{subsection}{Ejercicio 1.3}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) No estacionariedad de la caminata aleatoria.}
+
+Sea $Y_t = Y_{t-1}+\varepsilon_t$, $\varepsilon_t\sim\WN(0,\sigma^2)$, $Y_0=0$.
+Por sustitución recursiva: $Y_t = \sum_{s=1}^{t}\varepsilon_s$.
+
+\medskip
+\textit{Varianza:} $\Var(Y_t) = \Var\!\Bigl(\sum_{s=1}^t\varepsilon_s\Bigr)
+= t\sigma^2$.  Crece sin cota: no cumple $\Var(Y_t)=\gamma(0)$. \checkmark
+
+\textit{Covarianza:} Para $s<t$:
+\[
+  \Cov(Y_t,Y_s) = \Cov\!\Bigl(\sum_{i=1}^t\varepsilon_i,\sum_{j=1}^s\varepsilon_j\Bigr)
+  = \sum_{j=1}^{s}\sigma^2 = s\sigma^2 = \min(s,t)\,\sigma^2.
+\]
+Esta covarianza depende de $t$ y $s$ individualmente (no sólo de $t-s$), por lo
+que el proceso no es de covarianza estacionaria. \checkmark
+
+\bigskip
+\textbf{(b) Primera diferencia de la caminata aleatoria.}
+\[
+  \dif Y_t = Y_t - Y_{t-1} = \varepsilon_t.
+\]
+$\{\ \varepsilon_t\}$ es ruido blanco: $\E[\varepsilon_t]=0$,
+$\Var(\varepsilon_t)=\sigma^2$ constante, $\Cov(\varepsilon_t,\varepsilon_s)=0$ para $t\neq s$.
+Por lo tanto $\dif Y_t$ es estacionario. \checkmark
+
+\bigskip
+\textbf{(c) Por qué el estadístico ADF no sigue una distribución $t$ clásica.}
+
+La regresión ADF es:
+\[
+  \dif Y_t = \mu + \delta Y_{t-1} + \sum_{j=1}^k\psi_j\dif Y_{t-j} + \varepsilon_t.
+\]
+Bajo $H_0:\delta=0$, $Y_{t-1}$ es $I(1)$: una variable \emph{no estacionaria}.
+El regresador $Y_{t-1}$ no satisface las condiciones de regularidad estándar
+del teorema central del límite (no tiene varianza finita estable), por lo que
+$\hat{\delta}/\widehat{SE}(\hat{\delta})$ converge a una distribución
+\emph{Dickey-Fuller} (expresada en términos de movimiento browniano mediante
+integrales estocásticas), que es \textbf{no normal} y tiene colas más pesadas
+a la izquierda que una $t$ estándar.  Usar cuantiles de la $t$ llevaría a
+\textbf{rechazar $H_0$ demasiado frecuentemente} (tamaño real $>$ nominal).
+
+\bigskip
+\textbf{(d) Log-precios $I(1)$ vs. log-retornos $I(0)$.}
+
+Sea $p_t=\log P_t$.  Empíricamente, las series de log-precios de activos
+financieros tienen raíz unitaria: $p_t = p_{t-1}+u_t$, es decir, son $I(1)$.
+En cambio, los log-retornos $r_t=\dif p_t=p_t-p_{t-1}$ son estacionarios ($I(0)$).
+
+\textit{Implicaciones:}
+\begin{itemize}[noitemsep]
+  \item Los modelos de \textbf{pronóstico} deben aplicarse a $r_t$ (o $\dif p_t$),
+    no directamente a $p_t$, para garantizar estimadores consistentes.
+  \item Modelar $p_t$ directamente con OLS produce regresión \emph{espuria}.
+  \item Para $p_t$, las bandas de predicción se \emph{abren indefinidamente}
+    ($\Var(Y_{t+h})\propto h$), reflejando que la incertidumbre crece con el horizonte.
+  \item Los log-retornos $r_t$ tienen distribución aproximadamente estacionaria,
+    lo que valida el uso de ARIMA$(p,0,q)$ sobre ellos.
+\end{itemize}
+\end{tcolorbox}
+
+%==============================================================
+\section{Modelos ARIMA$(p,d,q)$}
+%==============================================================
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 2.1 — Identificación, estimación y diagnóstico}
+\addcontentsline{toc}{subsection}{Ejercicio 2.1}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Identificación del orden por patrones de ACF/PACF.}
+
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item ACF decae exponencialmente; PACF se corta en el rezago 2.
+    $\Rightarrow$ \textbf{AR(2)}.
+  \item ACF se corta en el rezago 1; PACF decae exponencialmente.
+    $\Rightarrow$ \textbf{MA(1)}.
+  \item Ambas ACF y PACF decaen sin corte abrupto.
+    $\Rightarrow$ \textbf{ARMA(}$p,q$\textbf{)} con $p,q\geq1$;
+    se prueba ARMA(1,1) primero y se compara por AIC/BIC.
+  \item ACF tiene pico significativo en el rezago 1 y es cero para $k\geq2$.
+    $\Rightarrow$ \textbf{MA(1)}.
+\end{enumerate}
+
+\bigskip
+\textbf{(b) Criterios AIC y BIC.}
+\[
+  \mathrm{AIC} = -2\ln\hat{L} + 2k,\qquad
+  \mathrm{BIC} = -2\ln\hat{L} + k\ln n.
+\]
+El BIC penaliza más la complejidad cuando $\ln n > 2$, es decir, cuando
+$n>e^2\approx7.39$.  Para muestras típicas en finanzas ($n\geq30$), el BIC
+favorece modelos más parsimoniosos.  El AIC puede seleccionar modelos más
+complejos pero minimiza el error de predicción cuadrático esperado bajo
+supuestos asintóticos más débiles.  \textbf{Para pronóstico} suele preferirse
+AIC; \textbf{para identificación consistente del orden} se prefiere BIC.
+
+\bigskip
+\textbf{(c) Procedimiento de Box-Jenkins en tres etapas.}
+
+\begin{enumerate}[label=\textbf{\arabic*.},noitemsep]
+  \item \textbf{Identificación.} Graficar $Y_t$ (detectar tendencia,
+    heteroscedasticidad), la ACF y la PACF muestrales.  Aplicar diferencias
+    ($\dif$ o $\dif_s$) si la serie no es estacionaria.  Seleccionar órdenes
+    candidatos $(p,d,q)$.
+  \item \textbf{Estimación.} Estimar los parámetros por máxima verosimilitud
+    condicional (o mínimos cuadrados condicionales).  Comparar modelos por AIC/BIC.
+  \item \textbf{Diagnóstico.} Analizar los residuos $\hat{\varepsilon}_t$:
+    graficar serie temporal de residuos, ACF/PACF de residuos, histograma y
+    QQ-plot.  Aplicar la prueba de Ljung-Box.  Si los residuos no son ruido
+    blanco, revisar el orden del modelo o detectar atípicos.
+\end{enumerate}
+
+\bigskip
+\textbf{(d) Prueba de Ljung-Box con $h=\min(10,n/5)$.}
+
+La estadística es:
+\[
+  Q(h) = n(n+2)\sum_{k=1}^{h}\frac{\hat{\rho}_k^2}{n-k}
+  \;\overset{H_0}{\sim}\; \chi^2(h-p-q).
+\]
+\textbf{Procedimiento:}
+\begin{enumerate}[noitemsep]
+  \item Elegir $h=\min(10, n/5)$.
+  \item Calcular $Q(h)$ con las autocorrelaciones muestrales de los residuos.
+  \item Rechazar $H_0$ (residuos $\sim$ ruido blanco) si $Q(h)>\chi^2_{1-\alpha}(h-p-q)$
+    o equivalentemente si $p$-valor $<\alpha=0.05$.
+  \item Si se rechaza, el modelo es insuficiente: aumentar $p$ o $q$.
+\end{enumerate}
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 2.2 — ARIMA(1,1,1) para log-precios de una acción}
+\addcontentsline{toc}{subsection}{Ejercicio 2.2}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Transformación a ARMA(1,1) para log-retornos.}
+
+Sea $r_t = \dif y_t = y_t - y_{t-1} = \log(P_t/P_{t-1})$.
+El modelo ARIMA$(1,1,1)$ es $(1-\phi_1 B)(1-B)y_t=(1+\theta_1 B)\varepsilon_t$.
+Aplicando $(1-B)y_t = r_t$:
+\[
+  (1-\phi_1 B)\,r_t = (1+\theta_1 B)\,\varepsilon_t.
+\]
+Expandiendo:
+\[
+  \boxed{r_t = \phi_1 r_{t-1} + \varepsilon_t + \theta_1\varepsilon_{t-1}.}
+\]
+Este es un \textbf{ARMA(1,1)} para $r_t$ con parámetros AR $\phi_1$ y MA $\theta_1$.
+
+\bigskip
+\textbf{(b) Pronóstico $\hat{r}_{T+1|T}$ con $\hat{\phi}_1=0.15$, $\hat{\theta}_1=-0.08$.}
+
+El pronóstico óptimo (mínimo ECM) para el ARMA(1,1) es:
+\[
+  \hat{r}_{T+1|T} = \E[r_{T+1}|r_T,r_{T-1},\ldots]
+  = \phi_1 r_T + \theta_1\varepsilon_T,
+\]
+donde $\varepsilon_T = r_T - \hat{r}_{T|T-1}$ es el error de predicción en $T$.
+
+Sustituyendo valores (con la fórmula completa del enunciado que incluye
+$\phi_1\theta_1\varepsilon_{T-1}$ por la recursión del filtro):
+\[
+  \hat{r}_{T+1|T} = 0.15\,r_T + (0.15)(-0.08)\varepsilon_{T-1} + (-0.08)\varepsilon_T
+  = 0.15\,r_T - 0.012\,\varepsilon_{T-1} - 0.08\,\varepsilon_T.
+\]
+
+\bigskip
+\textbf{(c) Intervalo de predicción al 95\% para $r_{T+1}$ y $P_{T+1}$.}
+
+Para $h=1$, la varianza del error de predicción es $\sigma^2_1=\sigma^2$ (el
+primer coeficiente MA es $\psi_0=1$).
+
+\textbf{Intervalo para $r_{T+1}$:}
+\[
+  \hat{r}_{T+1|T} \pm 1.96\,\hat{\sigma}.
+\]
+
+\textbf{Intervalo para $P_{T+1}$:} Como $P_{T+1}=P_T e^{r_{T+1}}$:
+\[
+  P_{T+1} \in \left[P_T\,e^{\hat{r}_{T+1|T}-1.96\hat{\sigma}},\;
+                   P_T\,e^{\hat{r}_{T+1|T}+1.96\hat{\sigma}}\right].
+\]
+El intervalo es \emph{asimétrico} en escala de precio (log-simétrico),
+reflejando la naturaleza multiplicativa de los retornos.
+
+\bigskip
+\textbf{(d) ¿Captura el ARIMA(1,1,1) la asimetría en volatilidad?}
+
+\textbf{No.} El modelo ARIMA$(1,1,1)$ supone que $\varepsilon_t\sim\WN(0,\sigma^2)$
+con varianza \emph{constante} (homoscedasticidad).  El efecto de asimetría en
+volatilidad (\emph{leverage effect}: caídas generan más volatilidad que subidas)
+es un fenómeno de \textbf{heteroscedasticidad condicional asimétrica}.
+
+Para capturarlo se requiere extender a modelos GARCH asimétricos, como:
+\begin{itemize}[noitemsep]
+  \item \textbf{EGARCH} (Nelson, 1991): el logaritmo de la varianza condicional
+    responde asimétricamente a innovaciones positivas y negativas.
+  \item \textbf{GJR-GARCH} (Glosten-Jagannathan-Runkle, 1993): incluye un
+    término $I_{t-1}\varepsilon_{t-1}^2$ que amplifica la volatilidad sólo cuando
+    $\varepsilon_{t-1}<0$.
+\end{itemize}
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 2.3 — Pronóstico con ARIMA y horizonte múltiple}
+\addcontentsline{toc}{subsection}{Ejercicio 2.3}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Ecuación AR(2) para $W_t=\dif Y_t$.}
+
+El modelo ARIMA$(2,1,0)$ se escribe $(1-\phi_1 B-\phi_2 B^2)(1-B)Y_t=\varepsilon_t$.
+Definiendo $W_t=(1-B)Y_t=Y_t-Y_{t-1}$:
+\[
+  \boxed{W_t = \phi_1 W_{t-1} + \phi_2 W_{t-2} + \varepsilon_t,}
+\]
+con $\phi_1=0.5$, $\phi_2=-0.2$, $\sigma^2=1$.
+
+\bigskip
+\textbf{(b) Pronósticos $\hat{W}_{T+1|T}$ y $\hat{W}_{T+2|T}$.}
+
+Datos: $Y_T=100$, $W_T=1.2$, $W_{T-1}=0.8$.
+Se asume $\hat{\varepsilon}_{T+1|T}=\hat{\varepsilon}_{T+2|T}=0$ (esperanza del ruido futuro).
+
+\[
+  \hat{W}_{T+1|T} = \phi_1 W_T + \phi_2 W_{T-1}
+  = 0.5(1.2) + (-0.2)(0.8)
+  = 0.6 - 0.16 = \boxed{0.44}.
+\]
+
+\[
+  \hat{W}_{T+2|T} = \phi_1\hat{W}_{T+1|T} + \phi_2 W_T
+  = 0.5(0.44) + (-0.2)(1.2)
+  = 0.22 - 0.24 = \boxed{-0.02}.
+\]
+
+Los pronósticos de $Y$:
+\[
+  \hat{Y}_{T+1|T} = Y_T + \hat{W}_{T+1|T} = 100 + 0.44 = 100.44.
+\]
+\[
+  \hat{Y}_{T+2|T} = \hat{Y}_{T+1|T} + \hat{W}_{T+2|T} = 100.44 + (-0.02) = 100.42.
+\]
+
+\bigskip
+\textbf{(c) Coeficientes $\psi_j$ y ECM a horizonte $h$.}
+
+Regla de recurrencia: $\psi_0=1$, $\psi_j=\phi_1\psi_{j-1}+\phi_2\psi_{j-2}$ (con $\psi_{-1}=0$).
+
+\[
+  \psi_0 = 1.
+\]
+\[
+  \psi_1 = \phi_1\psi_0 + \phi_2\psi_{-1} = 0.5(1)+(-0.2)(0) = \boxed{0.5}.
+\]
+\[
+  \psi_2 = \phi_1\psi_1 + \phi_2\psi_0 = 0.5(0.5)+(-0.2)(1) = 0.25-0.20 = \boxed{0.05}.
+\]
+
+\textbf{ECM:}
+\[
+  \mathrm{MSE}_1 = \sigma^2\psi_0^2 = 1.
+\]
+\[
+  \mathrm{MSE}_2 = \sigma^2(\psi_0^2+\psi_1^2) = 1+0.25 = 1.25.
+\]
+
+\bigskip
+\textbf{(d) Intervalos de predicción al 95\% para $W_{T+h}$ e $Y_{T+h}$.}
+
+\textbf{Para $W_{T+1}$:}
+\[
+  \hat{W}_{T+1|T} \pm 1.96\sqrt{\mathrm{MSE}_1}
+  = 0.44 \pm 1.96(1) = [0.44-1.96,\; 0.44+1.96] = [-1.52,\; 2.40].
+\]
+
+\textbf{Para $W_{T+2}$:}
+\[
+  \hat{W}_{T+2|T} \pm 1.96\sqrt{\mathrm{MSE}_2}
+  = -0.02 \pm 1.96\sqrt{1.25} = -0.02 \pm 2.191 = [-2.211,\; 2.171].
+\]
+
+\textbf{Traducción a $Y_{T+h}$} (acumulando diferencias):
+
+Para $Y_{T+1}$ (la incertidumbre es la misma que $W_{T+1}$ pues $Y_{T+1}=Y_T+W_{T+1}$
+y $Y_T$ es conocido):
+\[
+  [100 + (-1.52),\; 100 + 2.40] = [98.48,\; 102.40].
+\]
+Para $Y_{T+2}=Y_T+W_{T+1}+W_{T+2}$, la varianza del error es
+$\Var(\hat{Y}_{T+2}-Y_{T+2})=\mathrm{MSE}_2=1.25$:
+\[
+  100.42 \pm 1.96\sqrt{1.25} = 100.42 \pm 2.191 = [98.23,\; 102.61].
+\]
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 2.4 — Cointegración y spreads estadísticos}
+\addcontentsline{toc}{subsection}{Ejercicio 2.4}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Teorema de representación de Granger y término de corrección.}
+
+Si $Y_t$ y $X_t$ son $I(1)$ y cointegradas con vector $(1,-\beta)$, existe
+la representación de corrección de error (ECM):
+\[
+  \dif Y_t = \alpha\underbrace{(Y_{t-1}-\beta X_{t-1})}_{\text{desequilibrio}}
+  + \sum_j\gamma_j\dif Y_{t-j}
+  + \sum_j\delta_j\dif X_{t-j} + \varepsilon_t.
+\]
+\textbf{Interpretación de $\alpha(Y_{t-1}-\beta X_{t-1})$:}
+\begin{itemize}[noitemsep]
+  \item $(Y_{t-1}-\beta X_{t-1})=Z_{t-1}$ es el \emph{desequilibrio de largo plazo}:
+    la desviación de $Y_{t-1}$ respecto de su relación de equilibrio con $X_{t-1}$.
+  \item $\alpha<0$: si $Z_{t-1}>0$ (desvío positivo), entonces $\dif Y_t$ se ajusta
+    negativamente, corrigiendo el desequilibrio.  El sistema tiene \emph{reversión a la media}.
+  \item $|\alpha|$ mide la \emph{velocidad de ajuste}: valores cercanos a $-1$
+    indican ajuste casi inmediato; valores cercanos a $0$ implican corrección lenta.
+\end{itemize}
+
+\bigskip
+\textbf{(b) Estimación de $\beta$ y prueba Engle-Granger en pairs trading.}
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{Estimar $\beta$:} Regresión OLS de $Y_t$ sobre $X_t$:
+    $\hat{\beta}=\widehat{\Cov}(Y_t,X_t)/\widehat{\Var}(X_t)$.
+    Con series $I(1)$, el estimador OLS es \emph{super-consistente}
+    ($\hat{\beta}-\beta=O_p(T^{-1})$).
+  \item \textbf{Obtener el spread:} $\hat{Z}_t=Y_t-\hat{\beta}X_t$.
+  \item \textbf{Prueba ADF sobre $\hat{Z}_t$:} Se contrasta $H_0$: $\hat{Z}_t\sim I(1)$.
+    Si se rechaza, las series están cointegradas.  Los valores críticos Engle-Granger
+    difieren de los Dickey-Fuller estándar porque $\hat{Z}_t$ usa $\hat{\beta}$ estimado.
+\end{enumerate}
+
+\bigskip
+\textbf{(c) Spread AR(1): media, varianza y tiempo de retorno.}
+
+Dado $Z_t=\mu+\phi Z_{t-1}+\varepsilon_t$ con $|\phi|<1$:
+\[
+  \E[Z_t] = \frac{\mu}{1-\phi}, \qquad
+  \Var(Z_t) = \frac{\sigma^2}{1-\phi^2}.
+\]
+El \textbf{tiempo esperado de retorno a la media} $\mu^*=\mu/(1-\phi)$ se
+obtiene del tiempo de primera llegada de un AR(1); para $|\phi|$ cercano a 1:
+\[
+  \E[\tau_{\mu^*}] \approx \frac{1}{1-\phi}.
+\]
+Intuitivamente, el AR(1) regresa a su media en aproximadamente
+$1/(1-\phi)$ periodos.
+
+\bigskip
+\textbf{(d) Regla de apertura para $\phi=0.95$, $\mu=0$, $\sigma=0.01$.}
+
+\[
+  \E[Z_t]=0,\qquad
+  \Var(Z_t)=\frac{0.01^2}{1-0.95^2}=\frac{0.0001}{0.0975}\approx 0.001026,\qquad
+  \mathrm{DE}(Z_t)\approx 0.032.
+\]
+\[
+  \E[\tau_0]\approx\frac{1}{1-0.95}=20 \text{ periodos}.
+\]
+
+\textbf{Regla de arbitraje:} Se abre posición cuando el spread se aleja
+de la media en al menos 1 o 2 desviaciones estándar:
+\[
+  \text{Entrar largo en spread si } Z_t < -k\cdot\mathrm{DE},\quad
+  \text{corto si } Z_t > +k\cdot\mathrm{DE} \quad (k=1\text{ ó }2).
+\]
+Con $k=2$: posición cuando $|Z_t|>0.064$.  El tiempo esperado de cierre
+es de 20 periodos, y la ganancia esperada es proporcional a la desviación
+inicial si el modelo es correcto.  El principal riesgo es un \emph{cambio de
+régimen} que invalide la cointegración.
+\end{tcolorbox}
+
+%==============================================================
+\section{Modelos SARIMA y estacionalidad}
+%==============================================================
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 3.1 — Estructura y notación del SARIMA}
+\addcontentsline{toc}{subsection}{Ejercicio 3.1}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Expansión explícita del SARIMA$(1,1,1)(1,1,1)_{12}$.}
+
+El modelo general es:
+\[
+  \underbrace{(1-\Phi_1 B^{12})}_{\text{AR estacional}}
+  \underbrace{(1-\phi_1 B)}_{\text{AR ordinario}}
+  \underbrace{(1-B^{12})^1}_{\text{dif.\ estacional}}
+  \underbrace{(1-B)^1}_{\text{dif.\ ordinaria}}
+  Y_t
+  =
+  \underbrace{(1+\Theta_1 B^{12})}_{\text{MA estacional}}
+  \underbrace{(1+\theta_1 B)}_{\text{MA ordinario}}
+  \varepsilon_t.
+\]
+
+Definamos $W_t=(1-B)(1-B^{12})Y_t$.  Entonces el modelo es:
+\[
+  (1-\phi_1 B)(1-\Phi_1 B^{12})W_t = (1+\theta_1 B)(1+\Theta_1 B^{12})\varepsilon_t.
+\]
+
+Expandiendo el lado izquierdo:
+\[
+  (1-\phi_1 B - \Phi_1 B^{12}+\phi_1\Phi_1 B^{13})W_t,
+\]
+por lo que:
+\[
+  W_t = \phi_1 W_{t-1} + \Phi_1 W_{t-12} - \phi_1\Phi_1 W_{t-13}
+        + \varepsilon_t + \theta_1\varepsilon_{t-1} + \Theta_1\varepsilon_{t-12}
+        + \theta_1\Theta_1\varepsilon_{t-13}.
+\]
+
+Sustituyendo de vuelta $W_t=(1-B)(1-B^{12})Y_t$, la ecuación en niveles involucra
+$Y_t, Y_{t-1}, Y_{t-12}, Y_{t-13}$ y sus combinaciones.
+
+\bigskip
+\textbf{(b) Cálculo de $\dif_{12}(\dif_1 Y_t)$.}
+
+\[
+  (1-B)(1-B^{12})Y_t = (1-B^{12}-B+B^{13})Y_t
+\]
+\[
+  = Y_t - Y_{t-12} - Y_{t-1} + Y_{t-13}
+  = Y_t - Y_{t-1} - Y_{t-12} + Y_{t-13}. \quad\checkmark
+\]
+Efectivamente involucra \textbf{cuatro} rezagos: $t$, $t-1$, $t-12$ y $t-13$.
+
+\bigskip
+\textbf{(c) Patrones de ACF antes y después de $\dif_{12}$.}
+
+\textit{Antes de diferenciar estacionalmente:} La ACF muestral presenta
+picos grandes y persistentes en los rezagos $s=12$, $2s=24$, $3s=36,\ldots$
+que decaen muy lentamente.  Específicamente:
+$\hat{\rho}(12)\approx\hat{\rho}(24)\approx\hat{\rho}(36)\approx 0.8$ o más,
+indicando fuerte estacionalidad no estacionaria.
+
+\textit{Después de aplicar $\dif_{12}$:} Los picos en múltiplos de 12
+se reducen drásticamente; la ACF en esos rezagos pasa a ser moderada
+($|\hat{\rho}(12)|\leq0.4$) y sólo persiste si se requiere un componente
+MA o AR estacional.  La necesidad de $D=1$ queda confirmada cuando la
+ACF de $\dif_{12}Y_t$ ya no muestra divergencia en los rezagos estacionales.
+
+\bigskip
+\textbf{(d) Elección de $(d,D)$ para datos de ventas mensuales.}
+
+La combinación estándar es $\boxed{d=1,\; D=1}$ (SARIMA de \emph{Airline}),
+justificada por:
+\begin{itemize}[noitemsep]
+  \item $d=1$: los niveles de ventas tienen tendencia (raíz unitaria ordinaria);
+    la primera diferencia $\dif Y_t$ es estacionaria en media.
+  \item $D=1$: existe estacionalidad no estacionaria (las ventas de diciembre
+    de cada año son sistemáticamente mayores); una diferencia estacional
+    $\dif_{12}\dif Y_t$ elimina dicho patrón.
+  \item Parsimonia: tomar $D=2$ o $d=2$ sobre-diferencia la serie, generando
+    raíces MA en la frontera del círculo unitario.
+\end{itemize}
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 3.2 — SARIMA para ventas: modelo de Airline}
+\addcontentsline{toc}{subsection}{Ejercicio 3.2}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Expansión del operador de diferencias: $(1-B)(1-B^{12})V_t$.}
+
+\[
+  (1-B)(1-B^{12})V_t = (1-B^{12}-B+B^{13})V_t
+\]
+\[
+  = V_t - V_{t-12} - V_{t-1} + V_{t-13}.
+\]
+\[
+  \boxed{(1-B)(1-B^{12})V_t = V_t - V_{t-1} - V_{t-12} + V_{t-13}.}\quad\checkmark
+\]
+
+\bigskip
+\textbf{(b) Expansión del lado derecho y ecuación completa.}
+
+$(1+\theta_1 B)(1+\Theta_1 B^{12})\varepsilon_t
+= \varepsilon_t + \theta_1\varepsilon_{t-1}+\Theta_1\varepsilon_{t-12}+\theta_1\Theta_1\varepsilon_{t-13}$.
+
+La ecuación completa del modelo es:
+\[
+  \boxed{V_t - V_{t-1} - V_{t-12} + V_{t-13}
+  = \varepsilon_t + \theta_1\varepsilon_{t-1}
+  + \Theta_1\varepsilon_{t-12}
+  + \theta_1\Theta_1\varepsilon_{t-13}.}
+\]
+
+Despejando $V_t$:
+\[
+  V_t = V_{t-1} + V_{t-12} - V_{t-13}
+       + \varepsilon_t + \theta_1\varepsilon_{t-1}
+       + \Theta_1\varepsilon_{t-12}
+       + \theta_1\Theta_1\varepsilon_{t-13}.
+\]
+
+\bigskip
+\textbf{(c) Pronóstico $\hat{V}_{61}$.}
+
+Parámetros: $\hat{\theta}_1=-0.4$, $\hat{\Theta}_1=-0.6$.
+Valores disponibles: $V_{60}=50$, $V_{59}=45$, $V_{48}=40$, $V_{47}=35$,
+$\hat{\varepsilon}_{60}=2$, $\hat{\varepsilon}_{48}=1$.
+Los errores futuros son cero: $\hat{\varepsilon}_{61}=0$, $\hat{\varepsilon}_{49}=0$.
+
+Usando la ecuación de pronóstico (esperanza condicional):
+\[
+  \hat{V}_{61} = V_{60} + V_{48} - V_{47}
+               + \hat{\theta}_1\hat{\varepsilon}_{60}
+               + \hat{\Theta}_1\hat{\varepsilon}_{48}
+               + \hat{\theta}_1\hat{\Theta}_1\hat{\varepsilon}_{47}.
+\]
+Notemos que $\hat{\varepsilon}_{47}=0$ (no se proporcionó; se asume nulo).
+
+\[
+  \hat{V}_{61} = 50 + 40 - 35
+               + (-0.4)(2)
+               + (-0.6)(1)
+               + (-0.4)(-0.6)(0)
+\]
+\[
+  = 55 - 0.8 - 0.6 + 0
+  = \boxed{53.6 \text{ millones MXN}.}
+\]
+
+\bigskip
+\textbf{(d) Intervalos de predicción y expansión con el horizonte.}
+
+Para el modelo de Airline SARIMA$(0,1,1)(0,1,1)_{12}$, la varianza del error
+de predicción a horizonte $h$ se obtiene de los coeficientes $\psi_j$ de la
+representación $\mathrm{MA}(\infty)$.
+
+\textbf{Horizonte $h=1$} ($V_{61}$):
+\[
+  \psi_0=1 \;\Rightarrow\;
+  \mathrm{MSE}_1=\sigma^2.
+\]
+IC al 95\%: $\hat{V}_{61}\pm1.96\hat{\sigma}$.
+
+\textbf{Horizonte $h=13$} ($V_{73}$, misma posición estacional):
+Los coeficientes $\psi_j$ para el modelo de Airline son:
+$\psi_0=1$, $\psi_1=1+\theta_1$, y acumulan contribuciones de
+$\theta_1$ y $\Theta_1$ a través del tiempo.  Esquemáticamente:
+\[
+  \mathrm{MSE}_{13} = \sigma^2\sum_{j=0}^{12}\psi_j^2 > \mathrm{MSE}_1.
+\]
+
+\textbf{¿Por qué crece el intervalo?}
+\begin{itemize}[noitemsep]
+  \item Al pronosticar $h$ pasos hacia adelante, el error de predicción
+    acumula $h$ innovaciones futuras desconocidas: $\hat{Y}_{T+h}-Y_{T+h}
+    = \sum_{j=0}^{h-1}\psi_j\varepsilon_{T+h-j}$.
+  \item La varianza de este error es $\sigma^2\sum_{j=0}^{h-1}\psi_j^2$, que es
+    no decreciente en $h$.
+  \item Para un proceso $I(1)$, $\sum\psi_j^2\to\infty$, de modo que la
+    incertidumbre crece indefinidamente con el horizonte: no hay ``límite superior''
+    sobre la incertidumbre de pronóstico.
+\end{itemize}
+\end{tcolorbox}
+
+%--------------------------------------------------------------
+\subsection*{Ejercicio 3.3 — SARIMA para tasas de interés con ciclos trimestrales}
+\addcontentsline{toc}{subsection}{Ejercicio 3.3}
+%--------------------------------------------------------------
+
+\begin{tcolorbox}[solucion]
+
+\textbf{(a) Propuesta de modelo SARIMA$(p,d,q)(P,D,Q)_{13}$ para CETES.}
+
+\medskip
+La tasa de rendimiento de CETES a 28 días registrada semanalmente con
+ciclo fiscal trimestral de $s=13$ semanas.
+
+\textbf{Análisis ACF/PACF teórico:}
+\begin{itemize}[noitemsep]
+  \item Si la ACF muestral presenta picos significativos en $k=13, 26, 39$
+    que \emph{decaen exponencialmente}, se sugiere \textbf{componente AR estacional} $\Rightarrow P\geq1$.
+  \item Si la ACF se \emph{corta} abruptamente en $k=13$ (sólo un pico estacional
+    significativo), se sugiere \textbf{componente MA estacional} $\Rightarrow Q=1, P=0$.
+  \item Los picos en rezagos no estacionales ($k=1,2$) con decaimiento exponencial
+    sugieren AR ordinario ($p=1$).
+\end{itemize}
+
+\textbf{Modelo propuesto:} SARIMA$(1,1,0)(0,1,1)_{13}$,
+que corresponde al ``modelo Airline trimestral-semanal'':
+\[
+  (1-\phi_1 B)(1-B)(1-B^{13})r_t = (1+\Theta_1 B^{13})\varepsilon_t,
+  \quad \varepsilon_t\sim\WN(0,\sigma^2).
+\]
+
+\textbf{Justificación de órdenes:}
+\begin{itemize}[noitemsep]
+  \item $d=1$: La tasa de CETES puede tener tendencia estocástica; la primera
+    diferencia es estacionaria.
+  \item $D=1$, $s=13$: Cada trimestre fiscal genera un patrón estacional repetible
+    (subastas, fin de trimestre); la diferencia estacional a 13 semanas lo elimina.
+  \item $p=1$: Existe autocorrelación de corto plazo en las tasas (inercia monetaria).
+  \item $Q=1$, $P=0$: El pico en ACF en $k=13$ se corta —patrón MA estacional—.
+  \item Verificación de parsimonia: $p+d+q+P+D+Q=1+1+0+0+1+1=4\leq6$. \checkmark
+\end{itemize}
+
+\bigskip
+\textbf{(b) Pronóstico para las próximas 4 semanas con IC al 80\% y 95\%.}
+
+Con el modelo estimado y parámetros $\hat\phi_1$, $\hat\Theta_1$, $\hat\sigma^2$,
+el pronóstico a $h$ pasos satisface:
+\[
+  \hat{r}_{T+h|T} = \E[r_{T+h}\mid r_T,r_{T-1},\ldots].
+\]
+
+Para $h=1,2,3,4$ las ecuaciones de recurrencia son (tomando esperanza condicional):
+\begin{align*}
+  \hat{r}_{T+1|T} &= r_T + r_{T-12} - r_{T-13} + \hat\phi_1\dif r_T + \hat\Theta_1\hat\varepsilon_{T-12}\\
+  \hat{r}_{T+h|T} &= \hat{r}_{T+h-1|T} + \hat{r}_{T+h-13|T} - \hat{r}_{T+h-14|T}
+                    + \hat\phi_1\dif\hat{r}_{T+h-1|T}
+\end{align*}
+(los errores futuros se sustituyen por cero).
+
+\textbf{Intervalos de predicción:}
+
+Los coeficientes $\psi_j$ de la representación MA$(\infty)$ dan:
+\[
+  \mathrm{MSE}_h = \hat\sigma^2\sum_{j=0}^{h-1}\psi_j^2.
+\]
+
+\begin{center}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$h$ & $\psi_j$ acumulados & IC 80\% ($\pm1.282\sqrt{\mathrm{MSE}_h}$) & IC 95\% ($\pm1.96\sqrt{\mathrm{MSE}_h}$) \\
+\midrule
+1 & $\psi_0=1$ & $\hat r_{T+1}\pm1.282\hat\sigma$ & $\hat r_{T+1}\pm1.96\hat\sigma$\\
+2 & $+\psi_1^2$ & $\hat r_{T+2}\pm1.282\sqrt{\mathrm{MSE}_2}$ & $\hat r_{T+2}\pm1.96\sqrt{\mathrm{MSE}_2}$\\
+3 & $+\psi_2^2$ & $\hat r_{T+3}\pm1.282\sqrt{\mathrm{MSE}_3}$ & $\hat r_{T+3}\pm1.96\sqrt{\mathrm{MSE}_3}$\\
+4 & $+\psi_3^2$ & $\hat r_{T+4}\pm1.282\sqrt{\mathrm{MSE}_4}$ & $\hat r_{T+4}\pm1.96\sqrt{\mathrm{MSE}_4}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\bigskip
+\textbf{(c) Evaluación con ECMP y comparación vs.\ ARIMA$(1,1,0)$ sin estacionalidad.}
+
+El \textbf{Error Cuadrático Medio de Predicción} (ECMP) sobre las últimas 26
+semanas (muestra de validación $\{r_{T_0+1},\ldots,r_{T}\}$ con $T-T_0=26$) es:
+\[
+  \mathrm{ECMP} = \frac{1}{26}\sum_{t=T_0+1}^{T}(r_t - \hat{r}_{t|t-1})^2.
+\]
+
+\textbf{Comparación de modelos:}
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Modelo & Descripción & ECMP esperado \\
+\midrule
+SARIMA$(1,1,0)(0,1,1)_{13}$ & Captura estacionalidad trimestral & \textbf{Menor} \\
+ARIMA$(1,1,0)$ puro & Sin componente estacional & Mayor \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+El SARIMA será preferido si la componente estacional es estadísticamente
+significativa ($\hat\Theta_1$ con $p$-valor $<0.05$) y si reduce el ECMP fuera
+de muestra.  Si $\hat\Theta_1\approx0$ y los AIC/BIC del ARIMA puro son
+menores, la estacionalidad no sería relevante para esa muestra.
+
+\bigskip
+\textbf{(d) Regla de decisión de trading y riesgo del modelo.}
+
+\textbf{Regla de decisión basada en el intervalo de predicción:}
+
+Sea $[\hat r^{L}_{T+1}, \hat r^{U}_{T+1}]$ el IC al 95\% para la tasa en $T+1$.
+\begin{itemize}[noitemsep]
+  \item \textbf{Comprar futuros de CETES} (apostar a que la tasa \emph{sube},
+    precio del bono \emph{baja}): si el límite inferior del IC supera el nivel
+    de tasa actual $r_T$, es decir, $\hat r^{L}_{T+1}>r_T$.
+  \item \textbf{Vender futuros de CETES} (apostar a que la tasa \emph{baja}):
+    si el límite superior del IC está por debajo de $r_T$, es decir,
+    $\hat r^{U}_{T+1}<r_T$.
+  \item \textbf{No operar} (zona de neutralidad): si el IC contiene a $r_T$,
+    la señal es ambigua.
+\end{itemize}
+
+\textbf{Riesgos del modelo:}
+\begin{enumerate}[noitemsep]
+  \item \emph{Riesgo de especificación:} Si el ciclo fiscal cambia
+    (reformas tributarias, modificaciones al calendario de subastas),
+    $s=13$ deja de ser el periodo correcto.
+  \item \emph{Riesgo de parámetro:} Los coeficientes son estimados con
+    incertidumbre; los intervalos de predicción no reflejan este error adicional
+    (son condicionales al modelo verdadero).
+  \item \emph{Riesgo de cola gruesa:} Si las innovaciones $\varepsilon_t$ son
+    leptocúrticas (como suele ocurrir con tasas en periodos de estrés), los IC
+    basados en normalidad son demasiado angostos.
+  \item \emph{Cambios de política monetaria (Banxico):} La tasa CETES puede
+    experimentar saltos discretos por decisiones de política que no son
+    predecibles por el modelo SARIMA.
+\end{enumerate}
+\end{tcolorbox}
+
+%==============================================================
+\section*{Nota sobre ejercicios posteriores}
+\addcontentsline{toc}{section}{Nota}
+%==============================================================
+
+\begin{tcolorbox}[nota]
+Este documento cubre los ejercicios \textbf{1.1 al 3.3} conforme a la instrucción
+del profesor.  Los ejercicios 3.4 (STL), 4.1--4.3 (SARIMAX) y 5.1--5.6
+(Yule-Walker, Monte Carlo) no están incluidos en la presente entrega pero
+siguen la misma metodología: identificación $\to$ estimación $\to$ diagnóstico
+$\to$ pronóstico.
+\end{tcolorbox}
+
+%==============================================================
+\section*{Referencias}
+\addcontentsline{toc}{section}{Referencias}
+%==============================================================
+
+\begin{enumerate}[noitemsep]
+  \item Box, G.E.P., Jenkins, G.M., Reinsel, G.C., \& Ljung, G.M.\ (2015).
+    \textit{Time Series Analysis: Forecasting and Control} (5th ed.).\ Wiley.
+  \item Hamilton, J.D.\ (1994).\ \textit{Time Series Analysis}.\ Princeton UP.
+  \item Hyndman, R.J.\@ \& Athanasopoulos, G.\ (2021).
+    \textit{Forecasting: Principles and Practice} (3rd ed.).\ OTexts.
+  \item Engle, R.F.\@ \& Granger, C.W.J.\ (1987).\ Co-integration and
+    error correction: representation, estimation and testing.
+    \textit{Econometrica}, 55(2), 251--276.
+  \item Shumway, R.H.\@ \& Stoffer, D.S.\ (2017).
+    \textit{Time Series Analysis and Its Applications} (4th ed.).\ Springer.
+\end{enumerate}
+
+\end{document}

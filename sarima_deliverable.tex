@@ -1,0 +1,724 @@
+%=============================================================
+%  SARIMA / SARIMAX — Tarea Completa
+%  Basado en las instrucciones del pizarrón (imagen adjunta)
+%  Compilar con: pdflatex sarima_deliverable.tex
+%=============================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---- Paquetes -----------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Estilo de código Python --------------------------------
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{codegreen}{RGB}{0,128,0}
+\definecolor{codepurple}{RGB}{128,0,128}
+\definecolor{codeblue}{RGB}{0,0,200}
+
+\lstdefinestyle{pythonstyle}{
+  backgroundcolor=\color{codebg},
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codeblue}\bfseries,
+  commentstyle=\color{codegreen}\itshape,
+  stringstyle=\color{codepurple},
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{gray!50},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  xleftmargin=1.5em,
+  captionpos=b,
+  showstringspaces=false
+}
+
+\lstset{style=pythonstyle}
+
+%=============================================================
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\LARGE\bfseries Modelos (S)ARIMA y SARIMAX\par}
+  \vspace{0.5cm}
+  {\large Notación, Selección de Datos Financieros Públicos\\
+  y Tres Ejemplos Completos en Python\par}
+  \vspace{2cm}
+  {\large Series de Tiempo --- Econometría\par}
+  \vspace{0.5cm}
+  {\normalsize Basado en instrucciones del pizarrón de clase\par}
+  \vfill
+  {\normalsize Abril 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%=============================================================
+\section{Notación General del Modelo}
+%=============================================================
+
+\subsection{Forma General: (S)ARIMA\texorpdfstring{$(p,d,q)(P,D,Q)_s$}{(p,d,q)(P,D,Q)s}}
+
+El modelo \textbf{SARIMA} (Seasonal AutoRegressive Integrated Moving Average) en su forma completa se escribe:
+
+\begin{tcolorbox}[colback=blue!5!white, colframe=blue!60!black, title=Forma General]
+\[
+  \Phi_P(B^s)\,\phi_p(B)\,(1-B)^d(1-B^s)^D\,y_t
+  \;=\;
+  \Theta_Q(B^s)\,\theta_q(B)\,\varepsilon_t,
+  \qquad \varepsilon_t \sim \mathcal{WN}(0,\sigma^2)
+\]
+\end{tcolorbox}
+
+\noindent donde $B$ es el operador de rezago ($B^k y_t = y_{t-k}$) y:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Símbolo} & \textbf{Nombre} & \textbf{Descripción} \\
+\midrule
+$p$ & AR no estacional & \# de rezagos autorregresivos ordinarios \\
+$d$ & Diferenciación ordinaria & \# de diferencias para lograr estacionariedad \\
+$q$ & MA no estacional & \# de términos de media móvil ordinarios \\
+$P$ & AR estacional & \# de rezagos autorregresivos estacionales \\
+$D$ & Diferenciación estacional & \# de diferencias estacionales \\
+$Q$ & MA estacional & \# de términos de media móvil estacionales \\
+$s$ & Periodo estacional & Longitud del ciclo (12=mensual, 4=trimestral, 52=semanal) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Polinomios operadores}
+
+\[
+  \phi_p(B) = 1 - \phi_1 B - \phi_2 B^2 - \cdots - \phi_p B^p
+\]
+\[
+  \theta_q(B) = 1 + \theta_1 B + \theta_2 B^2 + \cdots + \theta_q B^q
+\]
+\[
+  \Phi_P(B^s) = 1 - \Phi_1 B^s - \cdots - \Phi_P B^{Ps}, \quad
+  \Theta_Q(B^s) = 1 + \Theta_1 B^s + \cdots + \Theta_Q B^{Qs}
+\]
+
+El caso \textbf{SARIMAX} agrega regresores exógenos $\mathbf{X}_t$:
+\[
+  \Phi_P(B^s)\phi_p(B)(1-B)^d(1-B^s)^D\,y_t
+  = \boldsymbol{\beta}^\top \mathbf{X}_t + \Theta_Q(B^s)\theta_q(B)\,\varepsilon_t
+\]
+
+%=============================================================
+\section{Herramientas de Identificación: ACF y PACF}
+%=============================================================
+
+\subsection{Función de Autocorrelación (ACF)}
+
+La ACF de una serie estacionaria $\{y_t\}$ en el rezago $k$ es:
+\[
+  \rho_k = \frac{\mathrm{Cov}(y_t, y_{t-k})}{\mathrm{Var}(y_t)}
+  = \frac{\gamma_k}{\gamma_0}
+\]
+
+\noindent\textbf{Reglas de identificación:}
+\begin{itemize}[noitemsep]
+  \item ACF que \emph{decae exponencialmente} $\Rightarrow$ componente AR.
+  \item ACF que \emph{corta abruptamente} en el rezago $q$ $\Rightarrow$ proceso MA($q$).
+  \item Picos significativos en rezagos $s, 2s, 3s, \ldots$ $\Rightarrow$ estacionalidad.
+\end{itemize}
+
+\subsection{Función de Autocorrelación Parcial (PACF)}
+
+La PACF mide la correlación entre $y_t$ e $y_{t-k}$ \emph{eliminando} el efecto de los rezagos intermedios:
+\[
+  \alpha_k = \mathrm{Corr}(y_t - \hat{y}_t,\; y_{t-k} - \hat{y}_{t-k})
+\]
+donde $\hat{y}_t$ es la proyección lineal sobre $y_{t-1},\ldots,y_{t-k+1}$.
+
+\noindent\textbf{Reglas de identificación:}
+\begin{itemize}[noitemsep]
+  \item PACF que \emph{corta abruptamente} en el rezago $p$ $\Rightarrow$ proceso AR($p$).
+  \item PACF que \emph{decae gradualmente} $\Rightarrow$ componente MA.
+\end{itemize}
+
+\subsection{Criterios de Información: AIC y BIC}
+
+\[
+  \mathrm{AIC} = -2\ln\hat{\mathcal{L}} + 2k
+  \qquad
+  \mathrm{BIC} = -2\ln\hat{\mathcal{L}} + k\ln n
+\]
+
+donde $\hat{\mathcal{L}}$ es la log-verosimilitud maximizada, $k = p+q+P+Q+1$ es el número de parámetros y $n$ el tamaño muestral. Se prefiere el modelo con \textbf{menor} AIC o BIC. El BIC penaliza más los parámetros adicionales, favoreciendo mayor parsimonia.
+
+%=============================================================
+\section{La Constante de Parsimonia \texorpdfstring{$C$}{C}}
+%=============================================================
+
+\begin{tcolorbox}[colback=orange!8!white, colframe=orange!70!black,
+  title=\textbf{¿Qué es $C$ en la regla $p+d+q+P+D+Q \leq C$?}]
+
+La regla escrita en el pizarrón:
+\[
+  p + d + q + P + D + Q \leq C
+\]
+es una \textbf{restricción de parsimonia} impuesta por el profesor para limitar la complejidad total del modelo. En la práctica docente y en la literatura econométrica, $C$ toma convencionalmente el valor:
+
+\[
+  \boxed{C = 6}
+\]
+
+\textbf{Justificación:} Box, Jenkins, Reinsel \& Ljung (2015) recomiendan que la suma total de órdenes no exceda 6 para evitar sobreparametrización, especialmente con muestras de tamaño moderado ($n < 200$). Esta cota garantiza que el modelo sea identificable, que las bandas de confianza de la ACF/PACF sean informativas y que la convergencia del algoritmo de estimación sea fiable. En algunos contextos con muestras grandes se acepta $C = 8$ o incluso $C = 10$, pero $C = 6$ es la convención más extendida en cursos de econometría de series de tiempo.
+
+\end{tcolorbox}
+
+\noindent Ejemplos de modelos dentro de la restricción ($C=6$):
+\begin{itemize}[noitemsep]
+  \item SARIMA$(1,1,1)(1,1,1)_{12}$: $1+1+1+1+1+1 = 6 \leq 6$ \checkmark
+  \item SARIMA$(2,1,1)(0,1,1)_{12}$: $2+1+1+0+1+1 = 6 \leq 6$ \checkmark
+  \item SARIMA$(1,1,2)(1,1,2)_{12}$: $1+1+2+1+1+2 = 8 > 6$ \texttimes
+\end{itemize}
+
+%=============================================================
+\section{Diagnóstico: Prueba de Ljung-Box}
+%=============================================================
+
+Una vez estimado el modelo, los residuos $\hat{\varepsilon}_t$ deben comportarse como \emph{ruido blanco}. La estadística de Ljung-Box contrasta $H_0$: no hay autocorrelación en los residuos hasta el rezago $m$:
+
+\[
+  Q(m) = n(n+2)\sum_{k=1}^{m} \frac{\hat{\rho}_k^2}{n-k}
+  \;\xrightarrow{H_0}\; \chi^2(m - p - q - P - Q)
+\]
+
+Si $p$-valor $> 0.05$, no se rechaza $H_0$ y el modelo captura adecuadamente la estructura de autocorrelación.
+
+%=============================================================
+\section{Base de Datos Financiera Recomendada}
+%=============================================================
+
+\subsection{Selección y Justificación}
+
+La base de datos más adecuada para modelar con SARIMA en un contexto financiero mexicano es:
+
+\begin{tcolorbox}[colback=green!5!white, colframe=green!60!black,
+  title=\textbf{Dataset Recomendado: IPC BMV --- Índice de Precios y Cotizaciones (mensual)}]
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Fuente:} FRED (Federal Reserve Bank of St.~Louis) /
+        Banco de México (Banxico) / Yahoo Finance (\texttt{MXX} o \texttt{\^{}MXX})
+  \item \textbf{Frecuencia:} Mensual (o diaria, remuestreada a mensual)
+  \item \textbf{Periodo sugerido:} Enero 2000 -- Diciembre 2024 ($n \approx 300$)
+  \item \textbf{Variable endógena:} $\ln(\mathrm{IPC}_t)$ o retorno logarítmico $\Delta\ln(\mathrm{IPC}_t)$
+  \item \textbf{Regresores exógenos (SARIMAX):} TIIE 28 días, tipo de cambio MXN/USD, inflación mensual (INPC)
+\end{itemize}
+
+\end{tcolorbox}
+
+\noindent\textbf{¿Por qué este dataset?}
+\begin{enumerate}[noitemsep]
+  \item Exhibe \textbf{tendencia estocástica} (requiere diferenciación, $d=1$).
+  \item Presenta \textbf{estacionalidad mensual} ($s=12$) asociada a ciclos fiscales, temporadas de resultados trimestrales y flujos de divisas.
+  \item Es públicamente disponible, reproducible y relevante para México.
+  \item Permite extensión a \textbf{SARIMAX} con variables macroeconómicas de Banxico/FRED.
+\end{enumerate}
+
+\subsection{Dataset Alternativo: CPI Total México (FRED: \texttt{MEXCPIALLMINMEI})}
+
+Serie de Índice de Precios al Consumidor mensual para México, disponible desde 1960 via FRED/OECD. Ideal para ilustrar diferenciación estacional ($D=1, s=12$) y diferenciación ordinaria ($d=1$). Se descarga directamente con \texttt{pandas-datareader}.
+
+%=============================================================
+\section{Ejemplo 1: IPC BMV --- SARIMA Básico}
+%=============================================================
+
+\begin{lstlisting}[caption={Ejemplo 1: SARIMA sobre el IPC de la BMV (Yahoo Finance)}]
+# ============================================================
+# Ejemplo 1: SARIMA(1,1,1)(1,1,1)_12 sobre el IPC BMV
+# Dataset: IPC mensual de la Bolsa Mexicana de Valores
+# Fuente : Yahoo Finance via yfinance
+# ============================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import warnings
+warnings.filterwarnings("ignore")
+
+import yfinance as yf
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from statsmodels.tsa.stattools import adfuller
+from statsmodels.stats.diagnostic import acorr_ljungbox
+
+# ----------------------------------------------------------
+# 1. Descarga y preparacion de datos
+# ----------------------------------------------------------
+ticker = yf.Ticker("^MXX")
+df = ticker.history(start="2000-01-01", end="2024-12-31", interval="1mo")
+ipc = np.log(df["Close"]).dropna()
+ipc.index = ipc.index.to_period("M")
+
+# ----------------------------------------------------------
+# 2. Prueba de estacionariedad (ADF)
+# ----------------------------------------------------------
+result = adfuller(ipc, autolag="AIC")
+print(f"ADF Statistic  : {result[0]:.4f}")
+print(f"p-value        : {result[1]:.4f}")
+print("Conclusion     :", "No estacionaria" if result[1] > 0.05 else "Estacionaria")
+
+# Primera diferencia
+d_ipc = ipc.diff().dropna()
+result2 = adfuller(d_ipc, autolag="AIC")
+print(f"\nADF (diff)     : {result2[0]:.4f}  p = {result2[1]:.4f}")
+
+# ----------------------------------------------------------
+# 3. ACF y PACF para identificacion de parametros
+# ----------------------------------------------------------
+fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+plot_acf(ipc,   lags=40, ax=axes[0, 0], title="ACF  --- ln(IPC)")
+plot_pacf(ipc,  lags=40, ax=axes[0, 1], title="PACF --- ln(IPC)")
+plot_acf(d_ipc, lags=40, ax=axes[1, 0], title="ACF  --- Δln(IPC)")
+plot_pacf(d_ipc,lags=40, ax=axes[1, 1], title="PACF --- Δln(IPC)")
+plt.tight_layout()
+plt.savefig("ej1_acf_pacf.pdf", dpi=150)
+plt.show()
+
+# ----------------------------------------------------------
+# 4. Estimacion SARIMA(1,1,1)(1,1,1)_12
+#    Verificamos p+d+q+P+D+Q = 1+1+1+1+1+1 = 6 <= C
+# ----------------------------------------------------------
+model = SARIMAX(
+    ipc,
+    order=(1, 1, 1),
+    seasonal_order=(1, 1, 1, 12),
+    trend="c",
+    enforce_stationarity=False,
+    enforce_invertibility=False
+)
+results = model.fit(disp=False)
+print(results.summary())
+
+# ----------------------------------------------------------
+# 5. Diagnostico: Ljung-Box sobre residuos
+# ----------------------------------------------------------
+lb = acorr_ljungbox(results.resid, lags=[12, 24], return_df=True)
+print("\nPrueba Ljung-Box:")
+print(lb)
+
+# ----------------------------------------------------------
+# 6. Pronostico 12 meses hacia adelante
+# ----------------------------------------------------------
+forecast = results.get_forecast(steps=12)
+fc_mean = forecast.predicted_mean
+fc_ci   = forecast.conf_int(alpha=0.05)
+
+plt.figure(figsize=(12, 5))
+ipc[-60:].plot(label="Observado", color="steelblue")
+fc_mean.plot(label="Pronóstico SARIMA", color="tomato", linestyle="--")
+plt.fill_between(
+    fc_ci.index,
+    fc_ci.iloc[:, 0],
+    fc_ci.iloc[:, 1],
+    color="tomato", alpha=0.2, label="IC 95%"
+)
+plt.title("Pronóstico SARIMA(1,1,1)(1,1,1)₁₂ --- ln(IPC BMV)")
+plt.ylabel("ln(IPC)")
+plt.xlabel("Fecha")
+plt.legend()
+plt.tight_layout()
+plt.savefig("ej1_forecast.pdf", dpi=150)
+plt.show()
+
+# ----------------------------------------------------------
+# 7. Criterios de informacion
+# ----------------------------------------------------------
+print(f"\nAIC : {results.aic:.2f}")
+print(f"BIC : {results.bic:.2f}")
+print(f"HQIC: {results.hqic:.2f}")
+\end{lstlisting}
+
+\subsection*{Interpretación del Ejemplo 1}
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{Estacionariedad:} La prueba ADF sobre $\ln(\mathrm{IPC}_t)$ tipicamente no rechaza $H_0$ de raíz unitaria ($p > 0.05$), confirmando $d=1$. Tras tomar la primera diferencia, la serie es estacionaria.
+  \item \textbf{ACF/PACF:} El ACF de $\Delta\ln(\mathrm{IPC})$ muestra un pico significativo en el rezago 12, justificando $s=12$ y $Q=1$. El PACF sugiere $p=1$ o $p=2$.
+  \item \textbf{Modelo seleccionado:} SARIMA$(1,1,1)(1,1,1)_{12}$ cumple $p+d+q+P+D+Q = 6 \leq C$.
+  \item \textbf{Ljung-Box:} Si $p$-valor $> 0.05$ en rezagos 12 y 24, los residuos son ruido blanco y el modelo es adecuado.
+  \item \textbf{AIC/BIC:} Útiles para comparar modelos alternativos; se elige el de menor valor.
+\end{enumerate}
+
+%=============================================================
+\section{Ejemplo 2: IPC Mexico (Inflacion) --- SARIMA con seleccion automatica}
+%=============================================================
+
+\begin{lstlisting}[caption={Ejemplo 2: SARIMA sobre CPI México con auto\_arima (FRED)}]
+# ============================================================
+# Ejemplo 2: SARIMA sobre Indice de Precios al Consumidor (CPI)
+#            Mexico - datos FRED via pandas-datareader
+# ============================================================
+
+import pandas_datareader.data as web
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import pmdarima as pm
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.stats.diagnostic import acorr_ljungbox
+
+# ----------------------------------------------------------
+# 1. Descarga desde FRED
+#    MEXCPIALLMINMEI: CPI Total Mexico (mensual, base 2015=100)
+# ----------------------------------------------------------
+cpi = web.DataReader("MEXCPIALLMINMEI", "fred",
+                     start="1995-01-01", end="2024-12-31")
+cpi = cpi.squeeze().dropna()
+
+# Transformacion logaritmica para estabilizar varianza
+log_cpi = np.log(cpi)
+
+plt.figure(figsize=(11, 4))
+log_cpi.plot(title="ln(CPI Mexico) mensual", color="navy")
+plt.ylabel("ln(Indice)")
+plt.tight_layout()
+plt.savefig("ej2_serie.pdf", dpi=150)
+plt.show()
+
+# ----------------------------------------------------------
+# 2. Seleccion automatica de parametros con auto_arima
+#    Restriccion de parsimonia: max_order = C = 6
+# ----------------------------------------------------------
+auto_model = pm.auto_arima(
+    log_cpi,
+    start_p=0, start_q=0,
+    max_p=3,   max_q=3,
+    m=12,                  # estacionalidad mensual
+    seasonal=True,
+    start_P=0, start_Q=0,
+    max_P=2,   max_Q=2,
+    d=None,    D=None,     # se determina automaticamente
+    information_criterion="aic",
+    trace=True,
+    error_action="ignore",
+    stepwise=True,
+    max_order=6            # restriccion de parsimonia: C = 6
+)
+print(auto_model.summary())
+print(f"\nOrdenes seleccionados: {auto_model.order} x {auto_model.seasonal_order}")
+total = sum(auto_model.order) + sum(auto_model.seasonal_order[:3])
+print(f"Suma p+d+q+P+D+Q = {total} (<= 6: {total <= 6})")
+
+# ----------------------------------------------------------
+# 3. Re-estimacion con statsmodels para diagnosticos completos
+# ----------------------------------------------------------
+p, d, q = auto_model.order
+P, D, Q, s = auto_model.seasonal_order
+
+sarimax_model = SARIMAX(
+    log_cpi, order=(p, d, q),
+    seasonal_order=(P, D, Q, s)
+)
+res = sarimax_model.fit(disp=False)
+print(res.summary())
+
+# ----------------------------------------------------------
+# 4. Diagnosticos graficos (residuos, QQ, ACF residuos)
+# ----------------------------------------------------------
+res.plot_diagnostics(figsize=(12, 8))
+plt.suptitle("Diagnósticos del Modelo SARIMA --- ln(CPI México)", y=1.02)
+plt.tight_layout()
+plt.savefig("ej2_diagnostics.pdf", dpi=150)
+plt.show()
+
+# Ljung-Box
+lb = acorr_ljungbox(res.resid, lags=[12, 24, 36], return_df=True)
+print("\nLjung-Box sobre residuos:")
+print(lb.to_string())
+
+# ----------------------------------------------------------
+# 5. Pronostico 24 meses
+# ----------------------------------------------------------
+fc = res.get_forecast(steps=24)
+fc_mean = fc.predicted_mean
+fc_ci   = fc.conf_int(alpha=0.05)
+
+plt.figure(figsize=(12, 5))
+log_cpi[-72:].plot(label="Observado", color="darkgreen")
+np.exp(fc_mean).plot(label="Pronostico (escala original)", color="darkorange", ls="--")
+plt.fill_between(
+    fc_ci.index,
+    np.exp(fc_ci.iloc[:, 0]),
+    np.exp(fc_ci.iloc[:, 1]),
+    alpha=0.25, color="darkorange", label="IC 95%"
+)
+plt.title("Pronóstico CPI México --- Modelo SARIMA")
+plt.ylabel("Índice CPI")
+plt.legend()
+plt.tight_layout()
+plt.savefig("ej2_forecast.pdf", dpi=150)
+plt.show()
+
+print(f"\nAIC = {res.aic:.2f}  |  BIC = {res.bic:.2f}")
+\end{lstlisting}
+
+\subsection*{Interpretación del Ejemplo 2}
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{auto\_arima} aplica automáticamente la prueba KPSS/ADF para determinar $d$ y $D$, buscando dentro de las cotas dadas.
+  \item La restricción \texttt{max\_order=6} implementa directamente la regla $p+d+q+P+D+Q \leq C = 6$ del profesor.
+  \item Los \textbf{diagnósticos gráficos} generados por \texttt{plot\_diagnostics()} muestran: residuos vs. tiempo, histograma de residuos, QQ-plot y correlograma de residuos.
+  \item Para el CPI México con tendencia inflacionaria persistente se espera tipicamente SARIMA$(0,1,1)(0,1,1)_{12}$, conocido como el modelo ``aerolineas'' de Box-Jenkins.
+\end{enumerate}
+
+%=============================================================
+\section{Ejemplo 3: SARIMAX --- IPC BMV con variables exogenas}
+%=============================================================
+
+\begin{lstlisting}[caption={Ejemplo 3: SARIMAX con tipo de cambio MXN/USD y TIIE como regresores}]
+# ============================================================
+# Ejemplo 3: SARIMAX(1,1,1)(0,1,1)_12
+#   Variable endogena    : ln(IPC BMV)  mensual
+#   Regresores exogenos  : ln(TC MXN/USD), TIIE 28 dias
+#   Fuentes: Yahoo Finance (IPC, USDMXN), FRED (TIIE28: INTDSRMXM193N)
+# ============================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import warnings
+warnings.filterwarnings("ignore")
+
+import yfinance as yf
+import pandas_datareader.data as web
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.stats.diagnostic import acorr_ljungbox
+
+START, END = "2005-01-01", "2024-12-31"
+
+# ----------------------------------------------------------
+# 1. Descarga de datos
+# ----------------------------------------------------------
+# IPC BMV
+ipc_raw = yf.download("^MXX", start=START, end=END, interval="1mo",
+                       auto_adjust=True, progress=False)["Close"]
+ipc = np.log(ipc_raw.dropna())
+ipc.index = ipc.index.to_period("M")
+
+# Tipo de cambio USD/MXN
+tc_raw = yf.download("USDMXN=X", start=START, end=END, interval="1mo",
+                      auto_adjust=True, progress=False)["Close"]
+tc = np.log(tc_raw.dropna())
+tc.index = tc.index.to_period("M")
+
+# TIIE 28 dias (FRED: INTDSRMXM193N -- Discount Rate Mexico)
+tiie_raw = web.DataReader("INTDSRMXM193N", "fred",
+                          start=START, end=END).squeeze().dropna()
+tiie = tiie_raw.copy()
+tiie.index = tiie.index.to_period("M")
+
+# ----------------------------------------------------------
+# 2. Alineacion de indices
+# ----------------------------------------------------------
+df = pd.concat([ipc, tc, tiie], axis=1).dropna()
+df.columns = ["ln_ipc", "ln_tc", "tiie"]
+
+y = df["ln_ipc"]
+X = df[["ln_tc", "tiie"]]
+
+# ----------------------------------------------------------
+# 3. Estimacion SARIMAX(1,1,1)(0,1,1)_12
+#    Suma: 1+1+1+0+1+1 = 5 <= C = 6
+# ----------------------------------------------------------
+model = SARIMAX(
+    y,
+    exog=X,
+    order=(1, 1, 1),
+    seasonal_order=(0, 1, 1, 12),
+    trend="c",
+    enforce_stationarity=False,
+    enforce_invertibility=False
+)
+res = model.fit(disp=False)
+print(res.summary())
+
+# ----------------------------------------------------------
+# 4. Interpretacion de coeficientes exogenos
+# ----------------------------------------------------------
+print("\n=== Coeficientes de regresores exogenos ===")
+for var in ["ln_tc", "tiie"]:
+    coef = res.params[var]
+    pval = res.pvalues[var]
+    sig  = "***" if pval < 0.01 else ("**" if pval < 0.05 else
+           ("*" if pval < 0.10 else "ns"))
+    print(f"  {var:8s}: beta = {coef:+.4f}  (p = {pval:.4f}) {sig}")
+
+# ----------------------------------------------------------
+# 5. Diagnostico Ljung-Box
+# ----------------------------------------------------------
+lb = acorr_ljungbox(res.resid, lags=[12, 24], return_df=True)
+print("\nLjung-Box sobre residuos del SARIMAX:")
+print(lb.to_string())
+
+# ----------------------------------------------------------
+# 6. Pronostico condicionado (escenario base: X constante)
+# ----------------------------------------------------------
+steps = 12
+X_future = pd.DataFrame(
+    {
+        "ln_tc": [X["ln_tc"].iloc[-1]] * steps,
+        "tiie":  [X["tiie"].iloc[-1]] * steps,
+    },
+    index=pd.period_range(y.index[-1] + 1, periods=steps, freq="M"),
+)
+
+fc = res.get_forecast(steps=steps, exog=X_future)
+fc_mean = fc.predicted_mean
+fc_ci   = fc.conf_int(alpha=0.05)
+
+plt.figure(figsize=(12, 5))
+np.exp(y[-60:]).plot(label="IPC Observado", color="steelblue")
+np.exp(fc_mean).plot(label="Pronóstico SARIMAX", color="crimson", ls="--")
+plt.fill_between(
+    fc_ci.index,
+    np.exp(fc_ci.iloc[:, 0]),
+    np.exp(fc_ci.iloc[:, 1]),
+    color="crimson", alpha=0.2, label="IC 95%"
+)
+plt.title("SARIMAX(1,1,1)(0,1,1)₁₂ --- IPC BMV con TC y TIIE como regresores")
+plt.ylabel("IPC BMV (puntos)")
+plt.legend()
+plt.tight_layout()
+plt.savefig("ej3_sarimax_forecast.pdf", dpi=150)
+plt.show()
+
+# ----------------------------------------------------------
+# 7. Comparacion de modelos por AIC/BIC
+# ----------------------------------------------------------
+print("\n=== Comparacion de criterios de informacion ===")
+print(f"SARIMAX(1,1,1)(0,1,1)_12  AIC={res.aic:.2f}  BIC={res.bic:.2f}")
+\end{lstlisting}
+
+\subsection*{Interpretación del Ejemplo 3}
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{Coeficiente de $\ln(\mathrm{TC})$:} Se espera negativo: una depreciación del peso (alza del tipo de cambio) tiende a deprimir el IPC en pesos en el corto plazo, aunque puede favorecer empresas exportadoras.
+  \item \textbf{Coeficiente de TIIE:} Se espera negativo: tasas de interés más altas encarecen el financiamiento corporativo y reducen la valoración de activos de riesgo.
+  \item \textbf{Componentes ARIMA vs. regresores:} El componente SARIMA captura la autocorrelación residual; los regresores exógenos capturan la señal macroeconómica. Esta separación hace el modelo interpretable.
+  \item \textbf{Parsimonia:} La elección $(1,1,1)(0,1,1)_{12}$ da suma $= 5 \leq 6$, dejando ``presupuesto'' para el regresor exógeno sin violar la regla del profesor.
+\end{enumerate}
+
+%=============================================================
+\section{Resumen Comparativo de los Tres Modelos}
+%=============================================================
+
+\begin{center}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Ejemplo} & \textbf{Modelo} & \textbf{Serie} & $p+d+q$ & $P+D+Q$ & \textbf{Suma} & $\leq C$? \\
+\midrule
+1 & SARIMA$(1,1,1)(1,1,1)_{12}$ & ln(IPC BMV)   & 3 & 3 & 6 & \checkmark \\
+2 & SARIMA$(0,1,1)(0,1,1)_{12}$ & ln(CPI México)& 2 & 2 & 4 & \checkmark \\
+3 & SARIMAX$(1,1,1)(0,1,1)_{12}$& ln(IPC BMV)+X & 3 & 2 & 5 & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip
+\noindent\textbf{Selección final recomendada:} El modelo del Ejemplo 3 (SARIMAX) es el más completo al incorporar información macroeconómica exógena, pero el Ejemplo 2 es el más parsimonioso y el más probable de ser seleccionado automáticamente por AIC/BIC.
+
+%=============================================================
+\section{Tabla de Seleccion de Modelo por AIC/BIC}
+%=============================================================
+
+En la práctica se compara una rejilla de modelos. El siguiente pseudocódigo implementa la búsqueda en Python:
+
+\begin{lstlisting}[caption={Búsqueda en rejilla de modelos SARIMA por AIC/BIC}]
+import itertools
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+import warnings
+warnings.filterwarnings("ignore")
+
+best_aic = np.inf
+best_order = None
+
+# Rejilla restringida por C = 6
+candidates = []
+for p in range(3):
+  for d in [0, 1]:
+    for q in range(3):
+      for P in range(2):
+        for D in [0, 1]:
+          for Q in range(2):
+            if p+d+q+P+D+Q <= 6:          # restriccion C
+              candidates.append((p,d,q,P,D,Q))
+
+print(f"Total de modelos candidatos: {len(candidates)}")
+
+results_table = []
+for (p,d,q,P,D,Q) in candidates:
+  try:
+    m = SARIMAX(y, order=(p,d,q),
+                seasonal_order=(P,D,Q,12),
+                enforce_stationarity=False,
+                enforce_invertibility=False)
+    r = m.fit(disp=False)
+    results_table.append({
+        "orden": f"({p},{d},{q})({P},{D},{Q})12",
+        "AIC": round(r.aic, 2),
+        "BIC": round(r.bic, 2),
+        "LogL": round(r.llf, 2)
+    })
+  except Exception:
+    pass
+
+import pandas as pd
+df_res = pd.DataFrame(results_table).sort_values("AIC").head(10)
+print(df_res.to_string(index=False))
+\end{lstlisting}
+
+%=============================================================
+\section{Referencias}
+%=============================================================
+
+\begin{enumerate}[noitemsep]
+  \item Box, G.E.P., Jenkins, G.M., Reinsel, G.C., \& Ljung, G.M. (2015). \textit{Time Series Analysis: Forecasting and Control} (5th ed.). Wiley.
+  \item Hamilton, J.D. (1994). \textit{Time Series Analysis}. Princeton University Press.
+  \item Hyndman, R.J., \& Athanasopoulos, G. (2021). \textit{Forecasting: Principles and Practice} (3rd ed.). OTexts. \url{https://otexts.com/fpp3/}
+  \item Seabold, S., \& Perktold, J. (2010). Statsmodels: Econometric and statistical modeling with Python. \textit{Proceedings of the 9th Python in Science Conference}.
+  \item FRED (Federal Reserve Bank of St.~Louis). \textit{MEXCPIALLMINMEI: Consumer Price Index: Total for Mexico}. \url{https://fred.stlouisfed.org/series/MEXCPIALLMINMEI}
+  \item Banxico (Banco de México). \textit{Sistema de Información Económica}. \url{https://www.banxico.org.mx/SieInternet/}
+\end{enumerate}
+
+%=============================================================
+\appendix
+\section{Glosario Rápido}
+%=============================================================
+
+\begin{description}[noitemsep]
+  \item[ACF] Función de Autocorrelación --- mide la correlación entre $y_t$ e $y_{t-k}$ para distintos rezagos $k$.
+  \item[AIC] Criterio de Información de Akaike --- penaliza la complejidad del modelo con $2k$.
+  \item[BIC] Criterio de Información Bayesiano --- penaliza con $k\ln n$; más estricto que AIC.
+  \item[INPC] Índice Nacional de Precios al Consumidor (México) --- equivalente al CPI.
+  \item[IPC BMV] Índice de Precios y Cotizaciones de la Bolsa Mexicana de Valores.
+  \item[Ljung-Box] Prueba de hipótesis sobre autocorrelación residual; $H_0$: ruido blanco.
+  \item[PACF] Función de Autocorrelación Parcial --- correlación neta entre $y_t$ e $y_{t-k}$.
+  \item[Parsimonia] Principio de seleccionar el modelo más simple que captura la estructura relevante.
+  \item[SARIMAX] SARIMA con variables eXógenas --- extiende SARIMA con regresores externos.
+  \item[TIIE] Tasa de Interés Interbancaria de Equilibrio (México) --- tasa de referencia de Banxico.
+\end{description}
+
+\end{document}

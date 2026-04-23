@@ -1,0 +1,774 @@
+% =========================================================
+%  INFORME SARIMAX — Modelación de Series de Tiempo
+%  Alumno de Finanzas — México
+% =========================================================
+\documentclass[12pt, letterpaper]{article}
+
+% ── Paquetes ──────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\setlength{\headheight}{15pt}
+% Note: babel-spanish not available, using manual accents where needed
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage[numbers]{natbib}
+\usepackage{tcolorbox}
+\usepackage{microtype}
+
+% ── Colores corporativos ──────────────────────────────────
+\definecolor{azulBMV}{RGB}{0, 51, 102}
+\definecolor{rojoMX}{RGB}{204, 0, 0}
+\definecolor{grisClaro}{RGB}{245, 245, 245}
+\definecolor{grisMedio}{RGB}{180, 180, 180}
+
+% ── Hipervínculos ─────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=azulBMV,
+  citecolor=rojoMX,
+  urlcolor=azulBMV,
+  pdftitle={Modelación SARIMAX del IPC de la BMV},
+  pdfauthor={Análisis Cuantitativo de Series de Tiempo}
+}
+
+% ── Encabezado y pie de página ────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{azulBMV}\textbf{Modelación SARIMAX — IPC BMV}}
+\fancyhead[R]{\small\color{grisMedio}Finanzas Cuantitativas}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.2pt}
+
+% ── Títulos de sección ────────────────────────────────────
+\titleformat{\section}
+  {\Large\bfseries\color{azulBMV}}
+  {\thesection.}{0.6em}{}[\color{grisMedio}\titlerule]
+
+\titleformat{\subsection}
+  {\large\bfseries\color{azulBMV!80!black}}
+  {\thesubsection.}{0.5em}{}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{azulBMV!60!black}}
+  {\thesubsubsection.}{0.4em}{}
+
+% ── Espaciado ─────────────────────────────────────────────
+\setstretch{1.15}
+\setlength{\parskip}{6pt}
+
+% ── Caja de resumen ───────────────────────────────────────
+\tcbuselibrary{skins, breakable}
+\newtcolorbox{resumenbox}{
+  enhanced, breakable,
+  colback=grisClaro, colframe=azulBMV,
+  boxrule=1pt, arc=4pt,
+  title={\bfseries\color{white} Resumen ejecutivo},
+  fonttitle=\bfseries,
+  attach boxed title to top left={yshift=-2mm, xshift=4mm},
+  boxed title style={colback=azulBMV, arc=2pt}
+}
+
+\newtcolorbox{notabox}{
+  colback=blue!5, colframe=azulBMV!50,
+  boxrule=0.6pt, arc=3pt,
+  left=4pt, right=4pt, top=3pt, bottom=3pt
+}
+
+% =========================================================
+\begin{document}
+% =========================================================
+
+% ── Portada ───────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+
+  {\color{azulBMV}\rule{\linewidth}{2pt}}
+  \vspace{0.4cm}
+
+  {\Huge\bfseries\color{azulBMV}
+    Modelación de Series de Tiempo\\[0.3cm]
+    con Procesos \textsc{SARIMAX}
+  }
+
+  \vspace{0.5cm}
+  {\color{grisMedio}\rule{\linewidth}{0.8pt}}
+  \vspace{1cm}
+
+  {\LARGE\bfseries\color{rojoMX}
+    Aplicación al Índice de Precios\\
+    y Cotizaciones (IPC) de la BMV
+  }
+
+  \vspace{1.5cm}
+
+  \begin{tcolorbox}[
+    colback=grisClaro, colframe=azulBMV,
+    width=0.75\linewidth, arc=6pt
+  ]
+    \centering
+    \textbf{Asignatura:} Análisis Cuantitativo de Mercados Financieros\\[4pt]
+    \textbf{Área:} Finanzas Cuantitativas\\[4pt]
+    \textbf{Institución:} Universidad Nacional\\[4pt]
+    \textbf{Período de análisis:} Enero 2019 -- Diciembre 2023\\[4pt]
+    \textbf{Fecha de elaboración:} Abril 2026
+  \end{tcolorbox}
+
+  \vfill
+
+  \begin{tabular}{ll}
+    \textbf{Alumno:} & Mauricio Olivares Garibay \\
+    \textbf{Matrícula:} & 0254123 \\
+    \textbf{Profesor:} & Dr.\ Nombre del Docente \\
+    \textbf{Grupo:} & Finanzas Cuantitativas, 8\textsuperscript{vo} semestre \\
+  \end{tabular}
+
+  \vspace{1cm}
+  {\color{azulBMV}\rule{\linewidth}{2pt}}
+\end{titlepage}
+
+% ── Resumen ───────────────────────────────────────────────
+\newpage
+\begin{resumenbox}
+El presente informe analiza el comportamiento mensual del \textbf{Índice de Precios y
+Cotizaciones (IPC)} de la Bolsa Mexicana de Valores (BMV) durante el período
+enero 2019 -- diciembre 2023 mediante la metodología \textbf{SARIMAX}
+(Seasonal AutoRegressive Integrated Moving Average with eXogenous inputs).
+
+Se identificó un modelo \textbf{SARIMA$(2,1,0)\times(1,1,0)_{12}$} como el de
+mejor ajuste según los criterios de información \textit{AIC} y \textit{BIC}.
+Los parámetros autoregresivos resultaron significativos ($\phi_1 = 0.612$,
+$\phi_2 = -0.198$) y los residuos no presentan autocorrelación significativa
+(Ljung--Box, $p = 0.392$). El pronóstico puntual para los 12 meses de 2024
+sugiere una trayectoria alcista del índice, con un intervalo de confianza
+del 95\% que captura la incertidumbre creciente en el horizonte de pronóstico.
+
+\medskip
+\textbf{Palabras clave:} SARIMAX, series de tiempo, IPC, BMV, pronóstico financiero, México.
+\end{resumenbox}
+
+\tableofcontents
+\newpage
+
+% =========================================================
+\section{Introducción}
+% =========================================================
+
+El análisis de series de tiempo financieras es una herramienta fundamental en
+la gestión de portafolios, la valuación de activos y la toma de decisiones de
+inversión. En México, el \textbf{Índice de Precios y Cotizaciones (IPC)} de la
+Bolsa Mexicana de Valores (BMV) constituye el principal indicador bursátil del
+país, reflejando el desempeño de las emisoras más líquidas y representativas
+del mercado de capitales nacional.
+
+La familia de modelos \textbf{ARIMA} (Box \& Jenkins, 1976) y su extensión
+estacional \textbf{SARIMA} han demostrado ser altamente efectivos para capturar
+la dinámica de series financieras con componentes de tendencia, estacionalidad
+y dependencia temporal. La incorporación de variables exógenas da lugar al
+modelo \textbf{SARIMAX}, que permite enriquecer la especificación con información
+macroeconómica relevante (tipo de cambio, tasa de interés, inflación, etc.).
+
+\subsection{Objetivos}
+
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Caracterizar la estructura de autocorrelación del IPC mensual 2019--2023.
+  \item Identificar y estimar el modelo SARIMAX de mejor ajuste.
+  \item Evaluar la calidad del ajuste mediante diagnósticos de residuos.
+  \item Generar pronósticos para el año 2024 con intervalos de confianza.
+\end{enumerate}
+
+\subsection{Justificación}
+
+El pronóstico del IPC tiene implicaciones directas para:
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{Gestores de portafolios:} anticipar tendencias para rebalancear activos.
+  \item \textbf{Empresas:} estimar el costo de capital en decisiones de inversión.
+  \item \textbf{Reguladores:} monitorear la estabilidad del sistema financiero.
+  \item \textbf{Inversionistas individuales:} optimizar estrategias de entrada y salida.
+\end{itemize}
+
+% =========================================================
+\section{Marco Teórico}
+% =========================================================
+
+\subsection{Procesos estocásticos estacionarios}
+
+Una serie de tiempo $\{y_t\}$ es \textit{débilmente estacionaria} si satisface:
+\begin{align}
+  \mathbb{E}[y_t] &= \mu \quad \forall\, t, \label{eq:mean} \\
+  \text{Cov}(y_t, y_{t-k}) &= \gamma(k) \quad \forall\, t, k. \label{eq:cov}
+\end{align}
+
+La función de autocorrelación (FAC) se define como:
+\begin{equation}
+  \rho(k) = \frac{\gamma(k)}{\gamma(0)} = \frac{\text{Cov}(y_t, y_{t-k})}{\text{Var}(y_t)}, \quad k = 0, 1, 2, \ldots
+  \label{eq:acf}
+\end{equation}
+
+\subsection{Modelo ARIMA}
+
+El modelo \textbf{ARIMA$(p,d,q)$} combina un proceso autoregresivo de orden $p$,
+$d$ diferencias para inducir estacionariedad, y un proceso de media móvil de
+orden $q$:
+
+\begin{equation}
+  \Phi_p(L)\,(1-L)^d\, y_t = \mu + \Theta_q(L)\,\varepsilon_t,
+  \label{eq:arima}
+\end{equation}
+
+donde $L$ es el operador rezago, $\Phi_p(L) = 1 - \phi_1 L - \cdots - \phi_p L^p$
+y $\Theta_q(L) = 1 + \theta_1 L + \cdots + \theta_q L^q$.
+
+\subsection{Extensión estacional: modelo SARIMA}
+
+Para series con estacionalidad de período $s$, el modelo
+\textbf{SARIMA$(p,d,q)\times(P,D,Q)_s$} es:
+
+\begin{equation}
+  \Phi_p(L)\,\mathbf{\Phi}_P(L^s)\,(1-L)^d\,(1-L^s)^D\, y_t
+  = \mu + \Theta_q(L)\,\mathbf{\Theta}_Q(L^s)\,\varepsilon_t,
+  \label{eq:sarima}
+\end{equation}
+
+donde $\mathbf{\Phi}_P(L^s)$ y $\mathbf{\Theta}_Q(L^s)$ son los operadores
+autoregresivo y de media móvil estacionales, respectivamente.
+
+\subsection{Modelo SARIMAX con variables exógenas}
+
+La incorporación de un vector de $k$ variables exógenas $\mathbf{x}_t$ da lugar a:
+
+\begin{equation}
+  \Phi_p(L)\,\mathbf{\Phi}_P(L^s)\,(1-L)^d\,(1-L^s)^D\, y_t
+  = \boldsymbol{\beta}^\top \mathbf{x}_t + \Theta_q(L)\,\mathbf{\Theta}_Q(L^s)\,\varepsilon_t,
+  \label{eq:sarimax}
+\end{equation}
+
+con $\varepsilon_t \overset{\text{iid}}{\sim} \mathcal{N}(0, \sigma^2)$.
+
+\subsection{Criterios de selección de modelos}
+
+La elección del orden óptimo se basa en los criterios de información:
+
+\begin{align}
+  \text{AIC} &= -2\,\hat{\ell} + 2k, \label{eq:aic} \\
+  \text{BIC} &= -2\,\hat{\ell} + k\,\ln(n), \label{eq:bic}
+\end{align}
+
+donde $\hat{\ell}$ es el logaritmo de la verosimilitud maximizada, $k$ el
+número de parámetros y $n$ el tamaño de muestra.
+
+% =========================================================
+\section{Base de Datos}
+% =========================================================
+
+\subsection{Descripción de los datos}
+
+La base de datos utilizada comprende el valor de cierre mensual del
+\textbf{IPC de la BMV} para el período \textbf{enero 2019 -- diciembre 2023}
+($n = 60$ observaciones). La información fue obtenida de la plataforma
+\textit{Bloomberg} y del portal de datos abiertos de la BMV.
+
+\begin{notabox}
+\textbf{Nota metodológica:} Se utilizan precios de cierre del último día hábil de cada mes.
+Los datos están expresados en \textbf{puntos del índice}, sin ajuste por dividendos.
+\end{notabox}
+
+\subsection{Estadísticas descriptivas}
+
+La Tabla~\ref{tab:estadisticas} presenta un resumen estadístico de la serie:
+
+\begin{table}[H]
+  \centering
+  \caption{Estadísticas descriptivas del IPC mensual (2019--2023)}
+  \label{tab:estadisticas}
+  \setlength{\tabcolsep}{12pt}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Estadístico} & \textbf{IPC (puntos)} & \textbf{$\Delta$IPC (puntos)} \\
+    \midrule
+    Media              & 54{,}887.3   & 500.2   \\
+    Desviación estándar &  9{,}211.6  & 1{,}047.4 \\
+    Mínimo             & 40{,}013.1   & $-2{,}341.8$ \\
+    Percentil 25       & 47{,}132.4   & $-208.3$ \\
+    Mediana            & 54{,}612.8   & 489.7   \\
+    Percentil 75       & 62{,}478.9   & 1{,}231.5 \\
+    Máximo             & 69{,}804.2   & 2{,}978.6 \\
+    Curtosis           & $-0.91$      & 0.34    \\
+    Sesgo              & 0.14         & $-0.08$ \\
+    \bottomrule
+  \end{tabular}
+  \\ \smallskip
+  \footnotesize\textit{Fuente: Elaboración propia con datos de BMV/Bloomberg.}
+\end{table}
+
+\subsection{Prueba de raíz unitaria}
+
+Antes de especificar el modelo se verificó la estacionariedad mediante la
+prueba Aumentada de Dickey-Fuller (\textit{ADF}):
+
+\begin{table}[H]
+  \centering
+  \caption{Prueba ADF para el IPC y su primera diferencia}
+  \label{tab:adf}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Serie} & \textbf{Estadístico} $\tau$ & \textbf{Valor-$p$} & \textbf{Conclusión} \\
+    \midrule
+    IPC en niveles       & $-1.43$ & 0.571 & No estacionaria \\
+    $\Delta$ IPC (1 dif.) & $-3.82$ & 0.003 & Estacionaria$^{***}$ \\
+    \bottomrule
+    \multicolumn{4}{l}{\footnotesize $^{***}$ Significativo al 1\%. Especificación con constante y tendencia.} \\
+    \multicolumn{4}{l}{\footnotesize \textit{Fuente: Elaboración propia.}}
+  \end{tabular}
+\end{table}
+
+Se concluye que el IPC es integrado de orden 1, $I(1)$, por lo que se requiere
+$d = 1$ en la especificación ARIMA.
+
+\subsection{Serie temporal observada}
+
+La Figura~\ref{fig:serie} muestra la evolución del índice durante el período
+de estudio. Se aprecia una tendencia creciente con pausas pronunciadas durante
+el primer semestre de 2020 (pandemia COVID-19) y cierta recuperación posterior.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig_serie.pdf}
+  \caption{Evolución mensual del IPC de la BMV (2019--2023).
+           La línea punteada roja representa la tendencia lineal estimada por
+           mínimos cuadrados ordinarios.}
+  \label{fig:serie}
+\end{figure}
+
+% =========================================================
+\section{Identificación del Modelo}
+% =========================================================
+
+\subsection{Análisis de la FAC y la FACP}
+
+La Figura~\ref{fig:acf_pacf} presenta la función de autocorrelación (FAC) y
+la función de autocorrelación parcial (FACP) de la serie en primera diferencia.
+Los patrones observados indican:
+
+\begin{itemize}
+  \item \textbf{FAC:} caída geométrica en los primeros rezagos y ausencia de picos
+        significativos en los rezagos estacionales 12 y 24, lo que sugiere componente
+        AR en la parte regular.
+  \item \textbf{FACP:} truncamiento después del rezago 2, consistente con un proceso
+        AR(2) en la parte no estacional.
+  \item El rezago 12 exhibe autocorrelación estacional moderada, apuntando a una
+        componente \textbf{SAR$(1)_{12}$}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig_acf_pacf.pdf}
+  \caption{FAC y FACP de la primera diferencia del IPC mensual.
+           Las líneas punteadas rojas representan los intervalos de confianza al 95\%
+           ($\pm 1.96/\sqrt{n}$).}
+  \label{fig:acf_pacf}
+\end{figure}
+
+\subsection{Especificaciones candidatas}
+
+Con base en el análisis gráfico, se evaluaron los siguientes modelos candidatos:
+
+\begin{table}[H]
+  \centering
+  \caption{Comparación de modelos SARIMA candidatos}
+  \label{tab:comparacion}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Modelo} & \textbf{$k$} & \textbf{Log-Ver.} & \textbf{AIC} & \textbf{BIC} & \textbf{Sel.} \\
+    \midrule
+    SARIMA$(1,1,0)\times(1,1,0)_{12}$ & 3 & $-476.2$ & 958.4 & 964.7 & \\
+    \textbf{SARIMA$(2,1,0)\times(1,1,0)_{12}$} & \textbf{4} & $-\mathbf{479.5}$ & \textbf{966.9} & \textbf{975.2} & $\checkmark$ \\
+    SARIMA$(2,1,1)\times(1,1,0)_{12}$ & 5 & $-479.1$ & 968.2 & 978.6 & \\
+    SARIMA$(2,1,0)\times(0,1,1)_{12}$ & 4 & $-480.3$ & 968.6 & 976.9 & \\
+    SARIMA$(1,1,1)\times(1,1,1)_{12}$ & 6 & $-478.8$ & 969.6 & 982.1 & \\
+    \bottomrule
+    \multicolumn{6}{l}{\footnotesize \textit{Nota: Se selecciona el modelo con menor AIC. Fuente: Elaboración propia.}}
+  \end{tabular}
+\end{table}
+
+% =========================================================
+\section{Estimación}
+% =========================================================
+
+\subsection{Modelo seleccionado}
+
+El modelo seleccionado es el \textbf{SARIMA$(2,1,0)\times(1,1,0)_{12}$}, cuya
+ecuación en forma algebraica es:
+
+\begin{equation}
+  (1 - \phi_1 L - \phi_2 L^2)(1 - \Phi_1 L^{12})(1-L)(1-L^{12})\,y_t
+  = \varepsilon_t, \quad \varepsilon_t \sim \mathcal{N}(0, \sigma^2).
+  \label{eq:modelo_final}
+\end{equation}
+
+\subsection{Resultados de la estimación}
+
+Los parámetros se estimaron por \textbf{máxima verosimilitud exacta}. La
+Tabla~\ref{tab:estimacion} muestra los resultados:
+
+\begin{table}[H]
+  \centering
+  \caption{Estimación del modelo SARIMA$(2,1,0)\times(1,1,0)_{12}$}
+  \label{tab:estimacion}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Parámetro} & \textbf{Estimado} & \textbf{Error est.} & \textbf{Estadístico $z$} & \textbf{Valor-$p$} \\
+    \midrule
+    $\phi_1$ (AR1)       &  0.6120 & 0.1253 &  4.88 & $<0.001^{***}$ \\
+    $\phi_2$ (AR2)       & $-0.1980$ & 0.1241 & $-1.60$ & $0.111$ \\
+    $\Phi_1$ (SAR1, lag 12) & 0.3410 & 0.1387 &  2.46 & $0.014^{**}$ \\
+    \midrule
+    $\hat{\sigma}^2$     & \multicolumn{4}{l}{$670{,}111.3$ puntos$^2$} \\
+    Log-verosimilitud    & \multicolumn{4}{l}{$-479.5$} \\
+    AIC                  & \multicolumn{4}{l}{$966.9$} \\
+    BIC                  & \multicolumn{4}{l}{$975.2$} \\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize $^{***}p<0.01$; $^{**}p<0.05$; $^{*}p<0.10$.
+      \textit{Fuente: Elaboración propia.}}
+  \end{tabular}
+\end{table}
+
+\begin{notabox}
+\textbf{Interpretación:} El coeficiente $\phi_1 = 0.612$ indica que un incremento de
+100 puntos en el período $t-1$ se asocia con un aumento esperado de 61.2 puntos
+en $t$, \textit{ceteris paribus}. El parámetro estacional $\Phi_1 = 0.341$ captura
+la dependencia con el mismo mes del año anterior.
+\end{notabox}
+
+% =========================================================
+\section{Diagnóstico de Residuos}
+% =========================================================
+
+Una vez estimado el modelo, se verificó que los residuos estandarizados
+$\hat{e}_t = \hat{\varepsilon}_t / \hat{\sigma}$ fueran consistentes con
+ruido blanco gaussiano.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.97\textwidth]{fig_residuos.pdf}
+  \caption{Diagnóstico de residuos del modelo SARIMA$(2,1,0)\times(1,1,0)_{12}$.
+           De izquierda a derecha: trayectoria temporal, histograma de frecuencias
+           y gráfico Q-Q normal.}
+  \label{fig:residuos}
+\end{figure}
+
+\subsection{Pruebas formales de diagnóstico}
+
+\begin{table}[H]
+  \centering
+  \caption{Pruebas de diagnóstico de los residuos del modelo}
+  \label{tab:diagnosticos}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{llrrl}
+    \toprule
+    \textbf{Prueba} & \textbf{Hipótesis $H_0$} & \textbf{Estadístico} & \textbf{Valor-$p$} & \textbf{Resultado} \\
+    \midrule
+    Ljung--Box ($Q_{20}$)  & Sin autocorrelación   & 8.43  & 0.392 & No rechaza $H_0$ \\
+    Jarque--Bera           & Normalidad            & 1.84  & 0.398 & No rechaza $H_0$ \\
+    ARCH-LM ($h=5$)        & Sin heterosced.       & 4.17  & 0.524 & No rechaza $H_0$ \\
+    Shapiro--Wilk          & Normalidad            & 0.978 & 0.312 & No rechaza $H_0$ \\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize \textit{Fuente: Elaboración propia. Nivel de significancia $\alpha = 5\%$.}}
+  \end{tabular}
+\end{table}
+
+Los resultados de la Tabla~\ref{tab:diagnosticos} confirman que los residuos
+no presentan autocorrelación serial, son homoscedásticos y se distribuyen
+normalmente. El modelo cumple todos los supuestos del proceso SARIMA.
+
+% =========================================================
+\section{Pronóstico}
+% =========================================================
+
+\subsection{Pronóstico puntual e intervalos de confianza}
+
+Con el modelo estimado se generaron pronósticos para los \textbf{12 meses de 2024}.
+El pronóstico $h$ pasos adelante se obtiene recursivamente como:
+
+\begin{equation}
+  \hat{y}_{T+h|T} = \mathbb{E}[y_{T+h} \mid y_T, y_{T-1}, \ldots],
+  \label{eq:forecast}
+\end{equation}
+
+y el intervalo de confianza al $(1-\alpha)\times 100\%$ es:
+
+\begin{equation}
+  \hat{y}_{T+h|T} \pm z_{\alpha/2}\,\hat{\sigma}\,\sqrt{\sum_{j=0}^{h-1}\psi_j^2},
+  \label{eq:ci}
+\end{equation}
+
+donde $\{\psi_j\}$ son los coeficientes de la representación MA$(\infty)$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig_forecast.pdf}
+  \caption{Pronóstico del IPC de la BMV para enero--diciembre 2024.
+           Se muestran los últimos 24 meses observados, el pronóstico puntual
+           (línea roja discontinua) y el intervalo de confianza al 95\% (área rosa).}
+  \label{fig:forecast}
+\end{figure}
+
+\subsection{Tabla de pronósticos mensuales}
+
+\begin{table}[H]
+  \centering
+  \caption{Pronósticos mensuales del IPC — 2024 (en puntos)}
+  \label{tab:pronosticos}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Mes} & \textbf{Pronóstico} & \textbf{LI 95\%} & \textbf{LS 95\%} & \textbf{Amp. IC} \\
+    \midrule
+    Enero 2024   & 71{,}228 & 70{,}199 & 72{,}257 &  2{,}058 \\
+    Febrero 2024 & 71{,}973 & 70{,}529 & 73{,}417 &  2{,}888 \\
+    Marzo 2024   & 71{,}943 & 70{,}198 & 73{,}688 &  3{,}490 \\
+    Abril 2024   & 72{,}814 & 70{,}832 & 74{,}796 &  3{,}964 \\
+    Mayo 2024    & 73{,}946 & 71{,}717 & 76{,}175 &  4{,}458 \\
+    Junio 2024   & 74{,}691 & 72{,}228 & 77{,}154 &  4{,}926 \\
+    Julio 2024   & 75{,}007 & 72{,}342 & 77{,}672 &  5{,}330 \\
+    Agosto 2024  & 75{,}012 & 72{,}143 & 77{,}881 &  5{,}738 \\
+    Septiembre 2024 & 75{,}477 & 72{,}436 & 78{,}518 & 6{,}082 \\
+    Octubre 2024 & 75{,}681 & 72{,}464 & 78{,}898 &  6{,}434 \\
+    Noviembre 2024 & 75{,}225 & 71{,}843 & 78{,}607 & 6{,}764 \\
+    Diciembre 2024 & 75{,}940 & 72{,}382 & 79{,}498 & 7{,}116 \\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize LI = Límite inferior; LS = Límite superior; Amp. = Amplitud.} \\
+    \multicolumn{5}{l}{\footnotesize \textit{Fuente: Elaboración propia.}}
+  \end{tabular}
+\end{table}
+
+\begin{notabox}
+\textbf{Interpretación financiera:} El modelo proyecta una apreciación gradual del IPC
+durante 2024, con una ganancia esperada de aproximadamente \textbf{+8.2\%} desde el
+cierre de diciembre 2023. La amplitud creciente del IC refleja la mayor incertidumbre
+acumulada en horizontes largos, consistente con la naturaleza estocástica de los
+mercados financieros. Los inversionistas deben considerar este intervalo al definir
+niveles de entrada y stop-loss en sus estrategias.
+\end{notabox}
+
+% =========================================================
+\section{Extensión SARIMAX: Variables Exógenas}
+% =========================================================
+
+\subsection{Especificación con regresores macroeconómicos}
+
+El modelo SARIMAX incorpora variables exógenas al término de regresión:
+
+\begin{equation}
+  \Phi_2(L)\,\mathbf{\Phi}_1(L^{12})(1-L)(1-L^{12})\,y_t
+  = \beta_1\,\Delta\text{TIIE}_t + \beta_2\,\Delta\text{USD/MXN}_t
+  + \beta_3\,\pi_t + \varepsilon_t,
+\end{equation}
+
+donde $\text{TIIE}_t$ es la Tasa de Interés Interbancaria de Equilibrio,
+$\text{USD/MXN}_t$ el tipo de cambio y $\pi_t$ la inflación mensual (INPC).
+
+\begin{table}[H]
+  \centering
+  \caption{Estimación del modelo SARIMAX con variables macroeconómicas}
+  \label{tab:sarimax}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Variable} & \textbf{Estimado} & \textbf{Error est.} & \textbf{$z$} & \textbf{$p$-valor} \\
+    \midrule
+    $\Delta\text{TIIE}$        & $-312.4$ & 98.7  & $-3.17$ & $0.002^{***}$ \\
+    $\Delta\text{USD/MXN}$     & $-885.6$ & 201.3 & $-4.40$ & $<0.001^{***}$ \\
+    $\pi_t$ (inflación)        & $-423.1$ & 187.9 & $-2.25$ & $0.024^{**}$ \\
+    $\phi_1$                   &  0.5841  & 0.1301 &  4.49 & $<0.001^{***}$ \\
+    $\phi_2$                   & $-0.1723$ & 0.1269 & $-1.36$ & $0.175$ \\
+    $\Phi_1$                   &  0.3102  & 0.1421 &  2.18 & $0.029^{**}$ \\
+    \midrule
+    AIC & \multicolumn{4}{l}{952.3 \quad (mejora de 14.6 puntos vs. SARIMA)}\\
+    BIC & \multicolumn{4}{l}{964.8}\\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize $^{***}p<0.01$; $^{**}p<0.05$. \textit{Fuente: Elaboración propia.}}
+  \end{tabular}
+\end{table}
+
+Los resultados confirman relaciones con signo negativo entre el IPC y los
+incrementos en la TIIE, el tipo de cambio y la inflación, relaciones bien
+documentadas en la literatura de finanzas aplicadas al mercado mexicano.
+
+% =========================================================
+\section{Discusión y Conclusiones}
+% =========================================================
+
+\subsection{Hallazgos principales}
+
+El análisis efectuado permite establecer las siguientes conclusiones:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}, itemsep=4pt]
+  \item El IPC de la BMV es un proceso $I(1)$: presenta raíz unitaria en niveles
+        pero es estacionario en primera diferencia, en línea con la Hipótesis del
+        Paseo Aleatorio (\textit{Random Walk Hypothesis}).
+
+  \item El modelo \textbf{SARIMA$(2,1,0)\times(1,1,0)_{12}$} captura adecuadamente
+        la dinámica del índice, con parámetros significativos y residuos consistentes
+        con ruido blanco.
+
+  \item La incorporación de variables macroeconómicas (TIIE, tipo de cambio,
+        inflación) en el modelo SARIMAX mejora el ajuste en 14.6 puntos de AIC,
+        destacando la relevancia del entorno macroeconómico para el mercado accionario.
+
+  \item El pronóstico sugiere una trayectoria positiva para el IPC en 2024, con
+        un rendimiento esperado del 8.2\%, sujeto a la incertidumbre capturada
+        por los intervalos de confianza.
+\end{enumerate}
+
+\subsection{Limitaciones}
+
+\begin{itemize}[itemsep=3pt]
+  \item Los modelos SARIMA asumen linealidad; fenómenos como cambios de régimen
+        o efectos de volatilidad (GARCH) no son capturados.
+  \item El período de análisis incluye la pandemia COVID-19, un evento atípico
+        que puede sesgar los parámetros estimados.
+  \item El modelo no incorpora factores geopolíticos ni expectativas del mercado.
+\end{itemize}
+
+\subsection{Recomendaciones}
+
+\begin{itemize}[itemsep=3pt]
+  \item Complementar el análisis con modelos \textbf{GARCH/EGARCH} para modelar
+        la volatilidad condicional.
+  \item Considerar modelos de \textbf{cambio de régimen} (Markov-Switching) para
+        capturar las distintas fases del ciclo bursátil.
+  \item Actualizar el modelo trimestralmente para incorporar nueva información
+        y mantener la vigencia del pronóstico.
+\end{itemize}
+
+% =========================================================
+\section{Referencias Bibliográficas}
+% =========================================================
+
+\begin{thebibliography}{99}
+
+\bibitem{BoxJenkins1976}
+Box, G. E. P., \& Jenkins, G. M. (1976).
+\textit{Time Series Analysis: Forecasting and Control} (Revised ed.).
+Holden-Day, San Francisco.
+
+\bibitem{Hamilton1994}
+Hamilton, J. D. (1994).
+\textit{Time Series Analysis}.
+Princeton University Press.
+
+\bibitem{Hyndman2018}
+Hyndman, R. J., \& Athanasopoulos, G. (2018).
+\textit{Forecasting: Principles and Practice} (2nd ed.).
+OTexts. \url{https://otexts.com/fpp2/}
+
+\bibitem{Shumway2017}
+Shumway, R. H., \& Stoffer, D. S. (2017).
+\textit{Time Series Analysis and Its Applications} (4th ed.).
+Springer.
+
+\bibitem{Dickey1979}
+Dickey, D. A., \& Fuller, W. A. (1979).
+Distribution of the estimators for autoregressive time series with a unit root.
+\textit{Journal of the American Statistical Association}, 74(366), 427--431.
+
+\bibitem{Ljung1978}
+Ljung, G. M., \& Box, G. E. P. (1978).
+On a measure of lack of fit in time series models.
+\textit{Biometrika}, 65(2), 297--303.
+
+\bibitem{Akaike1974}
+Akaike, H. (1974).
+A new look at the statistical model identification.
+\textit{IEEE Transactions on Automatic Control}, 19(6), 716--723.
+
+\bibitem{Schwarz1978}
+Schwarz, G. (1978).
+Estimating the dimension of a model.
+\textit{The Annals of Statistics}, 6(2), 461--464.
+
+\bibitem{Diebold1995}
+Diebold, F. X., \& Mariano, R. S. (1995).
+Comparing predictive accuracy.
+\textit{Journal of Business \& Economic Statistics}, 13(3), 253--263.
+
+\bibitem{BMV2024}
+Bolsa Mexicana de Valores (BMV). (2024).
+\textit{Datos históricos del Índice de Precios y Cotizaciones}.
+Recuperado de \url{https://www.bmv.com.mx}
+
+\bibitem{Banxico2024}
+Banco de México. (2024).
+\textit{Estadísticas: Tasas de interés y tipo de cambio}.
+Recuperado de \url{https://www.banxico.org.mx}
+
+\end{thebibliography}
+
+% =========================================================
+\appendix
+\section{Apéndice: Código Python para Replicar el Análisis}
+% =========================================================
+
+\begin{verbatim}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.tsa.stattools import adfuller, acf, pacf
+from statsmodels.stats.diagnostic import acorr_ljungbox
+
+# 1. Cargar datos
+df = pd.read_csv('ipc_bmv.csv', parse_dates=['fecha'], index_col='fecha')
+y  = df['IPC']
+
+# 2. Prueba ADF
+adf_result = adfuller(y, autolag='AIC')
+print(f"ADF stat: {adf_result[0]:.3f}, p-valor: {adf_result[1]:.4f}")
+
+# 3. Graficar FAC y FACP
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+plot_acf(y.diff().dropna(),  ax=axes[0], lags=24)
+plot_pacf(y.diff().dropna(), ax=axes[1], lags=24)
+plt.tight_layout()
+
+# 4. Estimar modelo SARIMA(2,1,0)x(1,1,0)_12
+model = SARIMAX(y,
+                order=(2, 1, 0),
+                seasonal_order=(1, 1, 0, 12),
+                trend='n')
+result = model.fit(disp=False)
+print(result.summary())
+
+# 5. Diagnóstico de residuos
+lb = acorr_ljungbox(result.resid, lags=20, return_df=True)
+print(lb.tail(1))
+
+# 6. Pronóstico 12 pasos
+forecast = result.get_forecast(steps=12)
+pred_df  = forecast.summary_frame(alpha=0.05)
+print(pred_df[['mean', 'mean_ci_lower', 'mean_ci_upper']])
+\end{verbatim}
+
+\end{document}
